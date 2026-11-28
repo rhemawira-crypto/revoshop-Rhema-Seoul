@@ -1,0 +1,26 @@
+commit history :
+
+mkdir backend-project/ (as master) 
+mkdir .gitignnore
+mkdir postgres/
+
+touch README.md schema.sql seed.sql querry.sql
+
+mv schema.sql seed.sql querry.sql postgres/
+
+git init
+
+git add .
+
+git status (check)
+
+git commit -m "Add README and Postgres folder with schema seed and query"
+
+git remote add origin https://github.com/rhemawira-crypto/revoshop-Rhema-Seoul.git
+
+
+git remote -v
+
+git push -u origin master
+
+done
