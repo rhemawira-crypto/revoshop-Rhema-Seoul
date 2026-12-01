@@ -34,12 +34,12 @@ CREATE TABLE categories (
 -- ---------- products ----------
 CREATE TABLE products (
     id          UUID 		PRIMARY KEY DEFAULT gen_random_uuid(),
-    category_id UUID 		NOT NULL,
+    category_id UUID 		    NOT NULL,
     name        VARCHAR(120) 	NOT NULL UNIQUE,
     price       NUMERIC(10,2) 	NOT NULL CONSTRAINT price_non_negative CHECK (price >= 0),
     stock       INTEGER 	NOT NULL DEFAULT 0 CONSTRAINT stock_must_positive CHECK (stock >= 0),
     CONSTRAINT fk_products_category 
-	FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE SET NULL
+	FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE RESTRICT
 );
 
 -- ---------- orders ----------

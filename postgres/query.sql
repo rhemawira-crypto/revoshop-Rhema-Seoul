@@ -22,7 +22,8 @@ SELECT name, price, stock
 FROM products
 WHERE stock >= 50
   AND price >= 100000.00
-ORDER BY price DESC, name ASC;
+ORDER BY price DESC, name ASC
+LIMIT 3;
 
 
 -- ---------------------------------------------------------------------
