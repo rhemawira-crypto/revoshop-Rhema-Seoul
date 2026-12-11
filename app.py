@@ -11,9 +11,6 @@ migrate = Migrate(app, db)
 from models import Category, Order, OrderItem, Product, User
 
 
-# Flask-SQLAlchemy 3 requires database operations to run inside an application context.
-with app.app_context():
-    db.create_all()
 
 
 
