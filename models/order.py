@@ -1,5 +1,6 @@
-import uuid
+from datetime import datetime, timezone
 from decimal import Decimal
+import uuid
 from sqlalchemy.dialects.postgresql import UUID
 from app import db
 
@@ -7,7 +8,12 @@ from app import db
 class Order(db.Model):
     __tablename__ = "orders"
 
-    id = db.Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id = db.Column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+        server_default=db.text("gen_random_uuid()"),
+    )
     user_id = db.Column(
         UUID(as_uuid=True),
         db.ForeignKey("users.id", ondelete="RESTRICT"),
@@ -18,12 +24,18 @@ class Order(db.Model):
     order_date = db.Column(
         db.DateTime(timezone=True),
         nullable=False,
+        default=lambda: datetime.now(timezone.utc),
         server_default=db.func.now(),
     )
-    status = db.Column(db.String(20), nullable=False, default="pending")
+    status = db.Column(
+        db.String(20),
+        nullable=False,
+        default="pending",
+        server_default=db.text("'pending'"),
+    )
 
     __table_args__ = (
-        db.CheckConstraint("total_amount >= 0", name="total_positive"),
+        db.CheckConstraint("total_amount >= 0", name="total_non_negative"),
         db.CheckConstraint(
             "status IN ('pending','processing','shipped','delivered','cancelled')",
             name="status_in_list",
