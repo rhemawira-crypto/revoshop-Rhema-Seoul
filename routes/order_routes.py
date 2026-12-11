@@ -104,9 +104,10 @@ def create_order():
         db.session.add(order)
         db.session.commit()
         db.session.refresh(order)
-    except IntegrityError:
+    except Exception as e:
         db.session.rollback()
-        return jsonify({"error": "gagal membuat order"}), 400
+        return jsonify({"error": "gagal membuat order","detail": str(e.orig) if getattr(e, "orig", None) else str(e),
+        }), 400
 
     payload = order.to_dict()
     payload["user"] = (

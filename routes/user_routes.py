@@ -46,9 +46,14 @@ def register():
         db.session.add(user)
         db.session.commit()
         db.session.refresh(user)
-    except IntegrityError:
+    except IntegrityError as e:
         db.session.rollback()
-        return jsonify({"error": "gagal mendaftarkan user"}), 409
+        detail_msg = str(e.orig) if getattr(e, "orig", None) else str(e)
+        print("REGISTER INTEGRITY ERROR:", detail_msg)
+        return jsonify({
+        "error": "gagal mendaftarkan user",
+        "detail": detail_msg,
+        }), 409
 
     return jsonify({"message": "registrasi berhasil", "user": user.to_dict()}), 201
 

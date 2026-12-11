@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from decimal import Decimal
 from sqlalchemy.dialects.postgresql import UUID
 from app import db
@@ -18,9 +19,10 @@ class OrderItem(db.Model):
     )
     quantity = db.Column(db.Integer, nullable=False)
     unit_price = db.Column(db.Numeric(14, 2), nullable=False)
-    updated_at = db.Column(
+    created_at = db.Column(
         db.DateTime(timezone=True),
         nullable=False,
+        default=lambda: datetime.now(timezone.utc),
         server_default=db.func.now(),
     )
 
@@ -38,5 +40,5 @@ class OrderItem(db.Model):
             "product_id": str(self.product_id),
             "quantity": self.quantity,
             "unit_price": float(self.unit_price) if isinstance(self.unit_price, Decimal) else self.unit_price,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
         }
