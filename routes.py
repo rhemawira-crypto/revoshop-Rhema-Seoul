@@ -4,6 +4,7 @@ from flask import request, jsonify
 from sqlalchemy.exc import IntegrityError
 from app import app, db
 from models import User, Category, Product, Order, OrderItem
+from models.user import VALID_ROLES
 
 
 def parse_uuid(value: str):
@@ -27,11 +28,13 @@ def index():
 
 # ---------------- USER REGISTER & GET ----------------
 @app.route("/register", methods=["POST"])
+@app.route("/register", methods=["POST"])
 def register():
     data = request.get_json(silent=True) or {}
     name = (data.get("name") or "").strip()
     email = (data.get("email") or "").strip().lower()
     password = data.get("password") or ""
+    role = (data.get("role") or "customer").strip().lower()
 
     if not name or not email or not password:
         return jsonify({"error": "name, email, dan password wajib diisi"}), 400
@@ -39,10 +42,13 @@ def register():
     if len(password) < 6:
         return jsonify({"error": "password minimal 6 karakter"}), 400
 
+    if role not in VALID_ROLES:
+        return jsonify({"error": f"role tidak valid; pilihan: {sorted(VALID_ROLES)}"}), 400
+
     if User.query.filter_by(email=email).first():
         return jsonify({"error": "email sudah terdaftar"}), 409
 
-    user = User(name=name, email=email)
+    user = User(name=name, email=email, role=role)
     user.set_password(password)
 
     try:

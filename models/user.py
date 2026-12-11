@@ -11,6 +11,8 @@ class User(db.Model):
     name = db.Column(db.String(100), nullable=False)
     email = db.Column(db.String(150), nullable=False, unique=True, index=True)
     password_hash = db.Column(db.String(100), nullable=False)
+    #add role
+    role = db.Column(db.String(20), nullable=False, server_default="customer") 
     created_at = db.Column(
         db.DateTime(timezone=True),
         nullable=False,
@@ -30,5 +32,6 @@ class User(db.Model):
             "id": str(self.id),
             "name": self.name,
             "email": self.email,
+            "role": self.role,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
