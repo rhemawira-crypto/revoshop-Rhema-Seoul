@@ -9,10 +9,10 @@ class Product(db.Model):
 
     id = db.Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     category_id = db.Column(
-        UUID(as_uuid=True),
-        db.ForeignKey("categories.id", ondelete="SET NULL"),
-        nullable=False,
-        index=True,
+    UUID(as_uuid=True),
+    db.ForeignKey("categories.id", ondelete="RESTRICT"),
+    nullable=False,
+    index=True,
     )
     name = db.Column(db.String(120), nullable=False, unique=True)
     price = db.Column(db.Numeric(10, 2), nullable=False)
