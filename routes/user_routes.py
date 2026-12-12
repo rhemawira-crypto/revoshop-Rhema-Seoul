@@ -2,7 +2,6 @@ from flask import jsonify
 from sqlalchemy.exc import IntegrityError
 from app import app, db
 from models import User
-from models.user import VALID_ROLES
 from routes.helpers import get_json_dict, parse_uuid  #
 
 
@@ -17,16 +16,18 @@ def register():
     if data is None:
         return jsonify({"error": "request body harus berupa JSON object"}), 400
 
+    raw_username = data.get("username")
     raw_name = data.get("name")
     raw_email = data.get("email")
     raw_password = data.get("password")
 
+    username = raw_username.strip() if isinstance(raw_username, str) else ""
     name = raw_name.strip() if isinstance(raw_name, str) else ""
     email = raw_email.strip().lower() if isinstance(raw_email, str) else ""
     password = raw_password if isinstance(raw_password, str) else ""
 
-    if not name or not email or not password:
-        return jsonify({"error": "name, email, dan password wajib diisi"}), 400
+    if not username or not name or not email or not password:
+        return jsonify({"error": "username, name, email, dan password wajib diisi"}), 400
 
     if len(password) < 6:
         return jsonify({"error": "password minimal 6 karakter"}), 400
@@ -34,8 +35,10 @@ def register():
     if User.query.filter_by(email=email).first():
         return jsonify({"error": "email sudah terdaftar"}), 409
 
-    # role SELALU "customer" dari sisi server — field role dari client diabaikan total
-    user = User(name=name, email=email, role="customer")
+    if User.query.filter_by(username=username).first():
+        return jsonify({"error": "username sudah terdaftar"}), 409
+
+    user = User(username=username, name=name, email=email, role="customer")
     user.set_password(password)
 
     try:
