@@ -106,8 +106,8 @@ def create_order():
         db.session.refresh(order)
     except Exception as e:
         db.session.rollback()
-        return jsonify({"error": "gagal membuat order","detail": str(e.orig) if getattr(e, "orig", None) else str(e),
-        }), 400
+        print("CREATE ORDER ERROR:", str(e.orig) if getattr(e, "orig", None) else str(e))
+        return jsonify({"error": "gagal membuat order"}), 400
 
     payload = order.to_dict()
     payload["user"] = (

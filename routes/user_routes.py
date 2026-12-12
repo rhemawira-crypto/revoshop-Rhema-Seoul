@@ -3,7 +3,7 @@ from sqlalchemy.exc import IntegrityError
 from app import app, db
 from models import User
 from models.user import VALID_ROLES
-from routes.helpers import get_json_dict
+from routes.helpers import get_json_dict, parse_uuid  #
 
 
 @app.route("/", methods=["GET"])
@@ -20,12 +20,10 @@ def register():
     raw_name = data.get("name")
     raw_email = data.get("email")
     raw_password = data.get("password")
-    raw_role = data.get("role")
 
     name = raw_name.strip() if isinstance(raw_name, str) else ""
     email = raw_email.strip().lower() if isinstance(raw_email, str) else ""
     password = raw_password if isinstance(raw_password, str) else ""
-    role = raw_role.strip().lower() if isinstance(raw_role, str) and raw_role.strip() else "customer"
 
     if not name or not email or not password:
         return jsonify({"error": "name, email, dan password wajib diisi"}), 400
@@ -33,13 +31,11 @@ def register():
     if len(password) < 6:
         return jsonify({"error": "password minimal 6 karakter"}), 400
 
-    if role not in VALID_ROLES:
-        return jsonify({"error": f"role tidak valid; pilihan: {sorted(VALID_ROLES)}"}), 400
-
     if User.query.filter_by(email=email).first():
         return jsonify({"error": "email sudah terdaftar"}), 409
 
-    user = User(name=name, email=email, role=role)
+    # role SELALU "customer" dari sisi server — field role dari client diabaikan total
+    user = User(name=name, email=email, role="customer")
     user.set_password(password)
 
     try:
@@ -48,15 +44,10 @@ def register():
         db.session.refresh(user)
     except IntegrityError as e:
         db.session.rollback()
-        detail_msg = str(e.orig) if getattr(e, "orig", None) else str(e)
-        print("REGISTER INTEGRITY ERROR:", detail_msg)
-        return jsonify({
-        "error": "gagal mendaftarkan user",
-        "detail": detail_msg,
-        }), 409
+        print("REGISTER INTEGRITY ERROR:", str(e.orig) if getattr(e, "orig", None) else str(e))
+        return jsonify({"error": "gagal mendaftarkan user"}), 409
 
     return jsonify({"message": "registrasi berhasil", "user": user.to_dict()}), 201
-
 
 @app.route("/users", methods=["GET"])
 def get_users():
@@ -67,3 +58,17 @@ def get_users():
         user_dict["orders_count"] = len(u.orders) if u.orders is not None else 0
         results.append(user_dict)
     return jsonify({"count": len(results), "users": results}), 200
+
+@app.route("/users/<user_id>", methods=["GET"])
+def get_user_by_id(user_id):
+    uid = parse_uuid(user_id)
+    if not uid:
+        return jsonify({"error": "format user_id tidak valid"}), 400
+
+    user = db.session.get(User, uid)
+    if not user:
+        return jsonify({"error": "user tidak ditemukan"}), 404
+
+    user_dict = user.to_dict()
+    user_dict["orders_count"] = len(user.orders) if user.orders is not None else 0
+    return jsonify({"user": user_dict}), 200
