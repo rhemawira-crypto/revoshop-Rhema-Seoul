@@ -51,6 +51,18 @@ def create_order():
     if not isinstance(items_payload, list) or len(items_payload) == 0:
         return jsonify({"error": "items wajib berupa list dan minimal 1 item"}), 400
 
+    # cek duplikasi product_id lebih dulu, sebelum proses stok
+    seen_product_ids = set()
+    for entry in items_payload:
+        if isinstance(entry, dict):
+            pid_check = parse_uuid(entry.get("product_id"))
+            if pid_check:
+                if pid_check in seen_product_ids:
+                    return jsonify({
+                        "error": "product_id tidak boleh duplikat dalam satu order; gabungkan quantity-nya menjadi satu item"
+                    }), 400
+                seen_product_ids.add(pid_check)
+
     total_amount = Decimal("0.00")
     order_items = []
 
@@ -63,16 +75,13 @@ def create_order():
             return jsonify({"error": "format product_id tidak valid"}), 400
 
         raw_qty = entry.get("quantity")
-        if raw_qty is None or isinstance(raw_qty, bool):
-            return jsonify({"error": "quantity wajib diisi berupa bilangan bulat"}), 400
+        if isinstance(raw_qty, bool) or not isinstance(raw_qty, int):
+            return jsonify({"error": "quantity harus berupa bilangan bulat (integer), bukan desimal/boolean"}), 400
 
-        try:
-            qty = int(raw_qty)
-        except (ValueError, TypeError):
-            return jsonify({"error": "quantity harus berupa bilangan bulat"}), 400
-
+        qty = raw_qty
         if qty <= 0:
             return jsonify({"error": "quantity harus > 0"}), 400
+
 
         product = db.session.get(Product, pid)
         if not product:

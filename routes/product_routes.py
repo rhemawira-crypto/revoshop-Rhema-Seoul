@@ -4,26 +4,27 @@ from app import app, db
 from models import Category, Product
 from routes.helpers import get_json_dict, parse_uuid, parse_decimal
 
+# --- Checkpoint 2 scope: hardcoded "warm-up" product catalog (belum pakai DB) ---
+HARDCODED_PRODUCTS = [
+    {"id": 1, "name": "Wireless Mouse", "price": 249000.00, "stock": 150},
+    {"id": 2, "name": "Mechanical Keyboard", "price": 895000.00, "stock": 75},
+    {"id": 3, "name": "USB-C Hub", "price": 390000.00, "stock": 120},
+    {"id": 4, "name": "Notebook (A5)", "price": 47500.00, "stock": 500},
+    {"id": 5, "name": "Desk Lamp", "price": 324000.00, "stock": 90},
+]
+
 
 @app.route("/products", methods=["GET"])
 def get_products():
-    query = Product.query
+    return jsonify(HARDCODED_PRODUCTS), 200
 
-    category_id = request.args.get("category_id")
-    if category_id is not None and category_id != "":
-        cid = parse_uuid(category_id)
-        if not cid:
-            return jsonify({"error": "format category_id tidak valid"}), 400
-        query = query.filter(Product.category_id == cid)
 
-    products = query.order_by(Product.name.asc()).all()
-    results = []
-    for p in products:
-        prod_dict = p.to_dict()
-        prod_dict["category"] = p.category.to_dict() if p.category else None
-        results.append(prod_dict)
-
-    return jsonify({"count": len(results), "products": results}), 200
+@app.route("/products/<int:product_id>", methods=["GET"])
+def get_product_by_id(product_id):
+    product = next((p for p in HARDCODED_PRODUCTS if p["id"] == product_id), None)
+    if product is None:
+        return jsonify({"error": "produk tidak ditemukan"}), 404
+    return jsonify(product), 200
 
 
 @app.route("/products", methods=["POST"])
@@ -41,6 +42,9 @@ def create_product():
     if not name or category_id is None or price_raw is None:
         return jsonify({"error": "category_id, name, dan price wajib diisi"}), 400
 
+    if len(name) > 120:
+        return jsonify({"error": "name maksimal 120 karakter"}), 400
+
     cid = parse_uuid(category_id)
     if not cid:
         return jsonify({"error": "format category_id tidak valid"}), 400
@@ -52,8 +56,8 @@ def create_product():
         return jsonify({"error": f"kategori '{category.name}' sedang tidak aktif"}), 400
 
     price = parse_decimal(price_raw)
-    if price is None or price < 0:
-        return jsonify({"error": "price harus berupa angka >= 0"}), 400
+    if price is None or not price.is_finite() or price < 0:
+        return jsonify({"error": "price harus berupa angka valid (bukan NaN/Infinity) dan >= 0"}), 400
 
     if stock_raw is None:
         stock = 0
@@ -84,3 +88,4 @@ def create_product():
     payload = product.to_dict()
     payload["category"] = product.category.to_dict() if product.category else None
     return jsonify({"message": "produk berhasil dibuat", "product": payload}), 201
+
