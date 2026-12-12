@@ -3,41 +3,34 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16+-316192?style=flat&logo=postgresql&logoColor=white)
 ![Flask](https://img.shields.io/badge/Flask-REST%20API-000000?style=flat&logo=flask&logoColor=white)
 ![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-ORM-137A7F?style=flat)
-![Status](<https://img.shields.io/badge/Checkpoint-2%20(Flask%20API%20%26%20QC)-success?style=flat>)
+![Status](<https://img.shields.io/badge/Checkpoint-2%20(Flask%20API%2C%20Migrations%20%26%20Security%20QC)-success?style=flat>)
 
-**RevoShop** adalah proyek _backend_ e-commerce yang dirancang untuk mengelola data pengguna, kategori produk, katalog produk, pesanan, serta rincian item pesanan (_line items_) secara terstruktur. Setelah membangun fondasi database relasional pada **Checkpoint 1**, pengembangan berlanjut ke **Checkpoint 2** dengan membangun _backend_ **Flask**, model **SQLAlchemy**, migrasi skema menggunakan **Flask-Migrate / Alembic**, serta pengujian _endpoint_ API secara manual menggunakan **Postman** sebagai QC awal sebelum integrasi _frontend_.
+**RevoShop** adalah proyek _backend_ e-commerce yang dirancang untuk mengelola data pengguna, kategori produk, katalog produk, pesanan, serta rincian item pesanan (_line items_) secara terstruktur. Setelah membangun fondasi database relasional pada **Checkpoint 1**, pengembangan berlanjut ke **Checkpoint 2** dengan membangun _backend_ **Flask**, model **SQLAlchemy**, migrasi skema menggunakan **Flask-Migrate / Alembic**, pengujian _endpoint_ secara manual menggunakan **Postman**, serta perbaikan keamanan & validasi berdasarkan hasil review mentor.
 
 ---
 
-## 🔄 Software Development Life Cycle (SDLC) RevoShop
+## 🔄 Software Development Life Cycle (SDLC) RevoShop — Checkpoint 2
 
-Pengembangan **RevoShop** disusun secara bertahap dan iteratif melalui siklus **SDLC** berikut:
+| Tahap SDLC                             | Fokus Utama di RevoShop                                                                                                                                                                                                                                   | Output / Artefak                                           |
+| :------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------- |
+| **1. Planning & Requirement Analysis** | Menentukan kebutuhan `User` (`id`, `username`, `email` unik, `password_hash`, `created_at`), lalu `role` ditambahkan belakangan via migrasi terpisah — mengikuti urutan resmi Brief Checkpoint 2.                                                         | Dokumen kebutuhan, ruang lingkup Checkpoint 2              |
+| **2. System & Database Design**        | Merancang relasi 1-ke-N (`users`→`orders`, `categories`→`products`) dan N-ke-N (`orders`↔`products` lewat `order_items`), tipe data `UUID`/`TIMESTAMPTZ`/`NUMERIC`, `CHECK` constraint, serta aturan `ON DELETE` yang konsisten dengan nullability kolom. | Model SQLAlchemy, skema PostgreSQL                         |
+| **3. Implementation**                  | Model ORM (`User`, `Category`, `Product`, `Order`, `OrderItem`), migrasi Alembic bertahap, route Flask (`GET /products` hardcoded, `POST /register`, `GET /users/<id>`, dan modul tambahan `categories`/`products`/`orders` berbasis DB).                 | `models/`, `routes/`, `migrations/`, `app.py`              |
+| **4. Testing & Validation**            | QC Postman untuk seluruh endpoint + kasus gagal (400/404/409), verifikasi pgAdmin untuk kolom `role` & relasi many-to-many `order_items`, serta `flask db check` untuk sinkronisasi model↔DB.                                                             | Hasil Postman, screenshot pgAdmin, output `flask db check` |
+| **5. Deployment & Maintenance**        | Kredensial database dipindah ke `.env` (tidak lagi hardcode), commit bertahap per fitur, dokumentasi diperbarui mengikuti setiap revisi.                                                                                                                  | `.env.example`, riwayat commit GitHub, `README.md`         |
 
-| Tahap SDLC                             | Fokus Utama di RevoShop                                                                                                                                                                                                                                                              | Output / Artefak                                                           |
-| :------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------- |
-| **1. Planning & Requirement Analysis** | Menentukan kebutuhan inti sistem toko _online_: akun pengguna, kategori produk, produk & stok, pesanan, dan item pesanan beserta alur _checkout_ dan validasi stok/kategori aktif.                                                                                                   | Dokumen kebutuhan, alur _endpoint_, & ruang lingkup _Checkpoint 1 & 2_     |
-| **2. System & Database Design**        | Merancang relasi antar-entitas (1-ke-N dan N-ke-N melalui _junction table_), tipe data (`UUID`, `TIMESTAMPTZ`, `NUMERIC`, `INTEGER`, `BOOLEAN`), _primary key_, _foreign key_, `CHECK` constraint, _default_ di level Python & DB, serta indeks.                                     | Diagram ERD, skema PostgreSQL, & model SQLAlchemy                          |
-| **3. Implementation**                  | Menyusun skrip DDL/data (`schema.sql`, `seed.sql`, `query.sql`), mengimplementasikan model ORM (`User`, `Category`, `Product`, `Order`, `OrderItem`), migrasi database, serta _route_ Flask (`POST /register`, `POST /categories`, `POST /products`, `POST /orders`, `GET /orders`). | `models/`, `routes/`, `migrations/`, `schema.sql`, `seed.sql`, `query.sql` |
-| **4. Testing & Validation**            | Memverifikasi pembuatan database `revoshop_db`, menguji validitas _insert_ dan penolakan pelanggaran constraint, menyelaraskan _default_ kolom _timestamp_ (`created_at`, `order_date`) & perubahan kolom `OrderItem` (`created_at`), serta menguji _endpoint_ di Postman.           | Hasil eksekusi `psql`/pgAdmin, migrasi Alembic, & _collection_ Postman     |
-| **5. Deployment & Maintenance**        | Mengelola perubahan skema dan kode secara inkremental di Git/GitHub, menjaga dokumentasi setup lokal tetap jelas, serta mempersiapkan integrasi _frontend_ dan pengembangan fitur lanjutan.                                                                                          | Riwayat _commit_ GitHub, `.gitignore`, `README.md`                         |
+### Revisi Keamanan & Bug (hasil review mentor — Pak Sam)
 
-### Alur Detail Tiap Fase SDLC
-
-- **Planning & Requirement Analysis**
-  - Memastikan setiap entitas mendukung alur transaksi e-commerce dasar mulai dari registrasi pengguna, pembuatan kategori, penambahan produk, hingga pembuatan dan pembacaan pesanan.
-  - Memvalidasi aturan bisnis dasar seperti format UUID, jumlah item (`quantity > 0`), ketersediaan stok produk, serta status aktif kategori sebelum transaksi disimpan.
-- **System & Database Design**
-  - Menggunakan `UUID` (`uuid.uuid4` & `gen_random_uuid()`) sebagai _primary key_ di tabel utama dan _composite primary key_ `(order_id, product_id)` pada `order_items`.
-  - Menerapkan `ON DELETE RESTRICT` pada relasi yang melindungi riwayat transaksi (`users` -> `orders`, `products` -> `order_items`), `ON DELETE CASCADE` pada `order_items` saat `orders` dihapus, serta indeks pada kolom _foreign key_.
-  - Menyelaraskan kolom waktu pembuatan (`created_at` pada `User` & `OrderItem`, serta `order_date` pada `Order`) agar memiliki `default` di Python (`datetime.now(timezone.utc)`), `server_default` di SQLAlchemy, dan `DEFAULT CURRENT_TIMESTAMP` di PostgreSQL untuk mencegah `NotNullViolation`.
-- **Implementation**
-  - Memetakan tabel PostgreSQL ke model SQLAlchemy dengan relasi `back_populates`, _check constraint_ (`quantity > 0`, `unit_price >= 0`, `total_amount >= 0`, serta daftar `status` yang valid), dan _method_ serialisasi `to_dict()`.
-  - Menyediakan _endpoint_ REST API Flask untuk alur _end-to-end_ dasar (`POST /register`, `POST /categories`, `POST /products`, `POST /orders`, `GET /orders`).
-- **Testing & Validation**
-  - Menguji skema dan query SQL di `psql`/pgAdmin serta melakukan _quality control_ awal seluruh _endpoint_ di Postman sebelum dihubungkan ke _frontend_.
-  - Memastikan perubahan nama kolom dari `updated_at` ke `created_at` pada `OrderItem` konsisten antara model Python, serialisasi, migrasi, dan skema PostgreSQL.
-- **Deployment & Maintenance**
-  - Melakukan _commit_ bertahap ke repositori GitHub dan menjaga dokumentasi tetap mutakhir mengikuti perubahan skema maupun _endpoint_.
+- **Role dikunci di server** — `POST /register` mengabaikan `role` dari payload client; `role` selalu di-set `"customer"` di kode, tidak pernah dibaca dari input user. Mencegah privilege escalation ke `admin`.
+- **Kredensial DB di `.env`** — `app.py` membaca `DATABASE_URL` murni dari environment variable (`os.environ.get`), tanpa fallback password hardcode. Password PostgreSQL yang sempat ter-commit ke git history sudah dirotasi.
+- **Tidak ada kebocoran detail error DB** — response error ke client selalu pesan generik (mis. `"gagal membuat order"`); detail exception asli hanya di-log ke terminal server (`print(...)`), tidak pernah dikirim ke client.
+- **Migrasi `role` terpisah dari tabel awal** — migrasi pertama (`create_initials_table`) membuat seluruh tabel (termasuk `username` di `users`) **tanpa** kolom `role`; migrasi kedua (`add_role_column_to_users`) menambahkan `role` dengan `server_default='customer'`, dibuktikan tidak mengganggu baris lama.
+- **FK `products.category_id` diperbaiki jadi `ON DELETE RESTRICT`** (sebelumnya `SET NULL`, padahal kolomnya `NOT NULL` — kontradiktif dan berisiko error saat kategori dihapus).
+- **Validasi input diperketat** agar tidak memicu HTTP 500:
+  - `name` produk ditolak (400) jika > 120 karakter.
+  - `price` ditolak (400) jika `NaN` / `Infinity` / tidak valid — dicek dengan `Decimal.is_finite()`.
+  - `quantity` pada order ditolak (400) jika bukan integer murni (menolak float seperti `1.9`/`2.0` dan boolean), tidak lagi diam-diam dibulatkan oleh `int()`.
+  - `product_id` duplikat dalam satu array `items` pada `POST /orders` ditolak (400) sebelum stok diproses, mencegah `IntegrityError` pada primary key komposit `order_items`.
 
 ---
 
@@ -45,113 +38,108 @@ Pengembangan **RevoShop** disusun secara bertahap dan iteratif melalui siklus **
 
 ```text
 revoshop/
-├── app.py              # Inisialisasi aplikasi Flask, SQLAlchemy, dan registrasi route
-├── models/             # Definisi model ORM SQLAlchemy (User, Category, Product, Order, OrderItem)
-├── routes/             # Endpoint API & helper validasi (user/auth, category, product, order)
-├── migrations/         # Riwayat migrasi skema database (Flask-Migrate / Alembic)
-├── schema.sql          # Definisi database, tabel, constraint, relasi FK, dan indeks
-├── seed.sql            # Data sampel realistis untuk mengisi seluruh tabel
-├── query.sql           # Kumpulan query dasar hingga lanjutan untuk pengujian data
-├── docs/
-│   └── erd-diagram.png # Diagram ERD / screenshot struktur tabel dari pgAdmin
-├── .gitignore          # Daftar file/folder yang diabaikan oleh Git
-└── README.md           # Dokumentasi proyek, SDLC, API QC, dan panduan setup lokal
+├── app.py                      # Inisialisasi Flask + SQLAlchemy, load DATABASE_URL dari .env
+├── models/                     # User, Category, Product, Order, OrderItem (association object)
+├── routes/                     # user_routes, category_routes, product_routes, order_routes, helpers
+├── migrations/
+│   └── versions/
+│       ├── 01e13f0f3d6e_create_initials_table.py   # Buat semua tabel (users TANPA role)
+│       └── a45a29598eb5_add_role_column_to_users.py # Tambah kolom role (server_default customer)
+├── postgres/
+│   ├── schema.sql
+│   ├── seed.sql
+│   └── query.sql
+├── .env.example                 # Template DATABASE_URL (tanpa kredensial asli)
+├── .gitignore                   # venv/, __pycache__/, *.pyc, .env
+├── requirements.txt
+└── README.md
 ```
+
+> File `routes.py` duplikat di root (versi lama yang masih membaca `role` dari client) **sudah dihapus** — hanya folder `routes/` yang dipakai.
+
+---
+
+## 🧩 Model & Relasi
+
+| Model       | Tabel         | Catatan Penting                                                                                                                                                                                                                                  |
+| :---------- | :------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `User`      | `users`       | `id` (UUID), `username` (unik), `name`, `email` (unik), `password_hash`, `role` (`server_default='customer'`, ditambahkan via migrasi terpisah), `created_at`                                                                                    |
+| `Category`  | `categories`  | `id`, `name` (unik), `slug`, `is_active`                                                                                                                                                                                                         |
+| `Product`   | `products`    | `category_id` → FK ke `categories.id` **`ON DELETE RESTRICT`**, `price`/`stock` dengan `CHECK >= 0`                                                                                                                                              |
+| `Order`     | `orders`      | `user_id` → FK `ON DELETE RESTRICT` (melindungi riwayat transaksi), `status` dibatasi `CHECK` ke 5 nilai valid                                                                                                                                   |
+| `OrderItem` | `order_items` | **Association object** untuk relasi many-to-many `Order`↔`Product`, PK komposit `(order_id, product_id)`, menyimpan `quantity` & `unit_price` (harga terkunci saat transaksi) — dipilih dibanding `db.Table()` polos karena butuh kolom tambahan |
+
+---
+
+## 🌐 Endpoint API
+
+| Method & Path            | Sumber Data              | Keterangan                                                                                                          |
+| :----------------------- | :----------------------- | :------------------------------------------------------------------------------------------------------------------ |
+| `GET /products`          | Hardcoded (list of dict) | Sesuai scope warm-up Checkpoint 2, `jsonify()`                                                                      |
+| `GET /products/<int:id>` | Hardcoded                | 404 jika id tidak ada di list                                                                                       |
+| `POST /register`         | DB                       | `role` dikunci `"customer"` di server                                                                               |
+| `GET /users`             | DB                       | List semua user + `orders_count`                                                                                    |
+| `GET /users/<uuid:id>`   | DB                       | 200 / 404 (tidak ditemukan) / 400 (format UUID salah)                                                               |
+| `POST /categories`       | DB                       | Validasi nama unik, `is_active` boolean                                                                             |
+| `POST /products`         | DB                       | Validasi `name` ≤120 char, `price` finite ≥0, kategori harus aktif                                                  |
+| `POST /orders`           | DB                       | Validasi `quantity` integer >0, tolak duplikat `product_id`, cek stok & kategori aktif, kunci harga ke `unit_price` |
+| `GET /orders`            | DB                       | List order lengkap dengan `items` & info produk/user                                                                |
 
 ---
 
 ## 🛠️ Setup Lokal, Migrasi & Menjalankan Server Flask
 
-1. **Aktifkan _virtual environment_ dan pasang dependensi**
+1. **Aktifkan virtual environment dan pasang dependensi**
 
    ```bash
    python -m venv venv
-   # Windows (Git Bash / PowerShell)
-   source venv/Scripts/activate
+   source venv/Scripts/activate   # Windows Git Bash/PowerShell
    pip install -r requirements.txt
    ```
 
-2. **Konfigurasi koneksi PostgreSQL**
-   Pastikan database `revoshop_db` sudah tersedia di PostgreSQL dan `SQLALCHEMY_DATABASE_URI` mengarah ke database tersebut. Jika kolom _timestamp_ pada tabel yang sudah ada belum memiliki _default_ di level database, pastikan `DEFAULT CURRENT_TIMESTAMP` terpasang:
+2. **Konfigurasi kredensial database (.env)**
+   Salin `.env.example` menjadi `.env`, lalu isi:
 
-   ```sql
-   ALTER TABLE orders
-   ALTER COLUMN order_date SET DEFAULT CURRENT_TIMESTAMP;
-
-   ALTER TABLE order_items
-   ALTER COLUMN created_at SET DEFAULT CURRENT_TIMESTAMP;
+   ```
+   DATABASE_URL=postgresql+psycopg2://postgres:<password_baru>@localhost:5432/revoshop_db
    ```
 
-3. **Sinkronkan migrasi database & jalankan server Flask**
+   `.env` **tidak** ikut di-commit (lihat `.gitignore`). Jangan pernah hardcode password di `app.py`.
+
+3. **Jalankan migrasi secara berurutan**
+
    ```bash
-   flask db migrate
    flask db upgrade
+   flask db check   # pastikan model & DB sinkron (abaikan false-negative pada perubahan ondelete FK, cek manual di pgAdmin)
+   ```
+
+4. **Jalankan server Flask**
+   ```bash
    flask --app app run --debug
    ```
 
 ---
 
-## 🧪 Pengujian API Manual dengan Postman (Checkpoint 2 QC)
+## 🧪 Pengujian API Manual dengan Postman & pgAdmin (QC Checkpoint 2)
 
-### Susunan Request di Collection `RevoShop API`
+### Checklist Postman
 
-Simpan _request_ berurutan di dalam _collection_ **`RevoShop API`** (semua `POST` menggunakan **Body -> raw -> JSON** ke `http://127.0.0.1:5000`):
+- `GET /products` → 200, 5 item hardcoded
+- `GET /products/2` → 200 · `GET /products/999` → 404
+- `POST /register` dengan `role: "admin"` di body → tetap tersimpan sebagai `"customer"`
+- `GET /users/<id>` valid → 200 · id tidak ada → 404 · format salah → 400
+- `POST /products` dengan `name` >120 karakter → 400 · `price: "NaN"` / `"Infinity"` → 400
+- `POST /orders` dengan `quantity: 1.9` atau `2.0` → 400 · dua `product_id` sama dalam satu order → 400
+- `POST /orders` dengan ≥2 produk berbeda → 201 (bukti many-to-many)
 
-1. **`POST Register`** -> `POST /register`
-2. **`POST Categories`** -> `POST /categories`
-3. **`POST Products`** -> `POST /products`
-4. **`POST Orders`** -> `POST /orders`
-5. **`GET Orders`** -> `GET /orders`
+### Checklist pgAdmin
 
-### Payload Raw JSON Siap Pakai
+- Tabel `users`: kolom `role` ada, baris lama otomatis `role = 'customer'` tanpa `UPDATE` manual
+- Tabel `products`: constraint FK `category_id` berstatus `ON DELETE RESTRICT`
+- Tabel `order_items`: satu `order_id` terhubung ke ≥2 `product_id` berbeda
 
-1. **User (`POST /register`)**
+---
 
-   ```json
-   {
-     "name": "Budi Santoso",
-     "email": "budi.santoso@example.com",
-     "password": "Password123!"
-   }
-   ```
+## 📌 Catatan Scope
 
-   *(Simpan `"id"` UUID pengguna dari *response* untuk digunakan sebagai `"user_id"` saat membuat order).*
-
-2. **Category (`POST /categories`)**
-
-   ```json
-   {
-     "name": "Kopi & Minuman",
-     "description": "Berbagai pilihan biji kopi, kopi bubuk, dan minuman siap seduh."
-   }
-   ```
-
-   *(Simpan `"id"` UUID kategori dari *response* untuk digunakan sebagai `"category_id"` saat membuat produk).*
-
-3. **Product (`POST /products`)**
-
-   ```json
-   {
-     "name": "Kopi Arabika Gayo 250g",
-     "description": "Biji kopi sangrai medium asal Aceh dengan aroma floral dan cokelat.",
-     "price": 85000.0,
-     "stock": 25,
-     "category_id": "df13c155-d126-464a-ac31-220d79fb3b1c"
-   }
-   ```
-
-   *(Ganti `"category_id"` sesuai UUID kategori aktif bila perlu, lalu simpan `"id"` UUID produk dari *response* untuk `"product_id"` pada order).*
-
-4. **Orders (`POST /orders`)**
-   ```json
-   {
-     "user_id": "<UUID_USER_DARI_RESPONSE_REGISTER>",
-     "items": [
-       {
-         "product_id": "<UUID_PRODUCT_DARI_RESPONSE_PRODUCTS>",
-         "quantity": 2
-       }
-     ]
-   }
-   ```
-   _(Pastikan status respons `201` dengan pesan `"order berhasil dibuat"`, lalu verifikasi stok produk berkurang dan data tersimpan di `GET /orders`)._
+Sesuai Brief, **full CRUD untuk setiap modul (products, categories, orders, auth) belum menjadi fokus Checkpoint 2** — endpoint `POST /categories`, `POST /products`, dan `POST /orders` dibangun lebih awal sebagai persiapan Checkpoint 3, di luar kewajiban minimum checkpoint ini.

@@ -11,16 +11,89 @@ mv schema.sql seed.sql querry.sql postgres/
 git init
 
 git add .
-
+a
 git status (check)
 
 git commit -m "Add README and Postgres folder with schema seed and query"
 
 git remote add origin https://github.com/rhemawira-crypto/revoshop-Rhema-Seoul.git
 
-
 git remote -v
 
 git push -u origin master
+
+done
+
+
+--- Checkpoint 2 : Flask Backend, SQLAlchemy & Migrations ---
+
+mkdir models/ routes/
+touch app.py requirements.txt .env.example
+echo ".env" >> .gitignore
+
+git add app.py requirements.txt .gitignore .env.example
+git commit -m "Setup Flask app skeleton with SQLAlchemy connection via DATABASE_URL from .env"
+
+touch models/__init__.py models/user.py models/category.py models/product.py models/order.py models/order_item.py
+
+git add models/
+git commit -m "Add SQLAlchemy models for User, Category, Product, Order, and OrderItem as association object for Order<->Product many-to-many"
+
+flask db init
+flask db migrate -m "create initial tables"
+flask db upgrade
+
+git add migrations/
+git commit -m "Add initial Alembic migration creating users (with username), categories, products, orders, order_items"
+
+touch routes/__init__.py routes/helpers.py routes/user_routes.py routes/product_routes.py routes/category_routes.py routes/order_routes.py
+
+git add routes/
+git commit -m "Add Flask routes: hardcoded GET /products warm-up, POST /register, GET /users/<id>, and DB-backed categories/products/orders"
+
+
+--- Checkpoint 2 : Role column via separate migration ---
+
+git add models/user.py
+flask db migrate -m "add role column to users"
+flask db upgrade
+
+git add migrations/
+git commit -m "Add role column to User via its own migration, server_default 'customer', verified existing rows unaffected"
+
+
+--- Revisi Mentor (Pak Sam) : Keamanan ---
+
+git add routes/user_routes.py
+git commit -m "Security fix: lock role to 'customer' server-side on register, client-supplied role is ignored"
+
+git add .env.example .gitignore app.py
+git commit -m "Security fix: move DB credentials to .env, remove hardcoded password fallback from app.py, rotate PostgreSQL password"
+
+git add routes/order_routes.py routes/user_routes.py
+git commit -m "Security fix: stop leaking raw DB error details to API clients, log full error server-side only"
+
+
+--- Revisi Mentor (Pak Sam) : Bug & Validasi ---
+
+git add routes/product_routes.py
+git commit -m "Validation fix: reject product name longer than 120 chars and price NaN/Infinity with 400 instead of letting it hit the DB as 500"
+
+git add routes/order_routes.py
+git commit -m "Validation fix: reject non-integer/boolean quantity values and duplicate product_id within a single order's items"
+
+git add models/product.py migrations/
+git commit -m "Schema fix: correct products.category_id FK from ON DELETE SET NULL to ON DELETE RESTRICT (column is NOT NULL)"
+
+
+--- Seed Data & Dokumentasi ---
+
+git add postgres/seed.sql
+git commit -m "Seed categories, products, and one order linking multiple products to demonstrate order_items many-to-many relationship"
+
+git add README.md
+git commit -m "Update README with Checkpoint 2 architecture, security notes, and Postman/pgAdmin QC checklist"
+
+git push origin master
 
 done
