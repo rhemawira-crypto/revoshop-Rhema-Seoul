@@ -1,11 +1,13 @@
-from flask import jsonify
+from flask import Blueprint, jsonify
 from sqlalchemy.exc import IntegrityError
-from app import app, db
+from app import db
 from models import Category
 from routes.helpers import get_json_dict, make_slug
 
+category_bp = Blueprint("categories", __name__, url_prefix="/categories")
 
-@app.route("/categories", methods=["GET"])
+
+@category_bp.route("", methods=["GET"])
 def get_categories():
     categories = Category.query.order_by(Category.name.asc()).all()
     results = []
@@ -16,7 +18,7 @@ def get_categories():
     return jsonify({"count": len(results), "categories": results}), 200
 
 
-@app.route("/categories", methods=["POST"])
+@category_bp.route("", methods=["POST"])
 def create_category():
     data = get_json_dict()
     if data is None:

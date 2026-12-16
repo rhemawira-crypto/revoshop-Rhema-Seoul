@@ -1,12 +1,13 @@
 from decimal import Decimal
-from flask import jsonify
-from sqlalchemy.exc import IntegrityError
-from app import app, db
+from flask import Blueprint, jsonify
+from app import db
 from models import User, Product, Order, OrderItem
 from routes.helpers import get_json_dict, parse_uuid
 
+order_bp = Blueprint("orders", __name__, url_prefix="/orders")
 
-@app.route("/orders", methods=["GET"])
+
+@order_bp.route("", methods=["GET"])
 def get_orders():
     orders = Order.query.order_by(Order.order_date.desc()).all()
     results = []
@@ -32,7 +33,7 @@ def get_orders():
     return jsonify({"count": len(results), "orders": results}), 200
 
 
-@app.route("/orders", methods=["POST"])
+@order_bp.route("", methods=["POST"])
 def create_order():
     data = get_json_dict()
     if data is None:

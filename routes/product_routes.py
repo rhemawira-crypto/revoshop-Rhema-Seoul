@@ -1,8 +1,10 @@
-from flask import request, jsonify
+from flask import Blueprint, jsonify
 from sqlalchemy.exc import IntegrityError
-from app import app, db
+from app import db
 from models import Category, Product
 from routes.helpers import get_json_dict, parse_uuid, parse_decimal
+
+product_bp = Blueprint("products", __name__, url_prefix="/products")
 
 # --- Checkpoint 2 scope: hardcoded "warm-up" product catalog (belum pakai DB) ---
 HARDCODED_PRODUCTS = [
@@ -14,12 +16,12 @@ HARDCODED_PRODUCTS = [
 ]
 
 
-@app.route("/products", methods=["GET"])
+@product_bp.route("", methods=["GET"])
 def get_products():
     return jsonify(HARDCODED_PRODUCTS), 200
 
 
-@app.route("/products/<int:product_id>", methods=["GET"])
+@product_bp.route("/<int:product_id>", methods=["GET"])
 def get_product_by_id(product_id):
     product = next((p for p in HARDCODED_PRODUCTS if p["id"] == product_id), None)
     if product is None:
@@ -27,7 +29,7 @@ def get_product_by_id(product_id):
     return jsonify(product), 200
 
 
-@app.route("/products", methods=["POST"])
+@product_bp.route("", methods=["POST"])
 def create_product():
     data = get_json_dict()
     if data is None:

@@ -21,4 +21,6 @@ db = SQLAlchemy(app)
 migrate = Migrate(app, db)
 
 import models  # noqa: E402, F401
-import routes  # noqa: E402, F401
+from routes import register_blueprints  # noqa: E402
+
+register_blueprints(app)

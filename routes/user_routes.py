@@ -1,16 +1,18 @@
-from flask import jsonify
+from flask import Blueprint, jsonify
 from sqlalchemy.exc import IntegrityError
-from app import app, db
+from app import db
 from models import User
 from routes.helpers import get_json_dict, parse_uuid  #
 
+user_bp = Blueprint("users", __name__)
 
-@app.route("/", methods=["GET"])
+
+@user_bp.route("/", methods=["GET"])
 def index():
     return jsonify({"status": "ok", "message": "RevoShop API Checkpoint 2"}), 200
 
 
-@app.route("/register", methods=["POST"])
+@user_bp.route("/register", methods=["POST"])
 def register():
     data = get_json_dict()
     if data is None:
@@ -52,7 +54,7 @@ def register():
 
     return jsonify({"message": "registrasi berhasil", "user": user.to_dict()}), 201
 
-@app.route("/users", methods=["GET"])
+@user_bp.route("/users", methods=["GET"])
 def get_users():
     users = User.query.order_by(User.created_at.desc()).all()
     results = []
@@ -62,7 +64,7 @@ def get_users():
         results.append(user_dict)
     return jsonify({"count": len(results), "users": results}), 200
 
-@app.route("/users/<user_id>", methods=["GET"])
+@user_bp.route("/users/<user_id>", methods=["GET"])
 def get_user_by_id(user_id):
     uid = parse_uuid(user_id)
     if not uid:
