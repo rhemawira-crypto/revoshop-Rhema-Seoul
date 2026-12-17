@@ -1,6 +1,6 @@
 from flask import Blueprint, jsonify
-from sqlalchemy.exc import IntegrityError
-from app import db
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from app import app, db
 from models import Category
 from routes.helpers import get_json_dict, make_slug
 
@@ -55,6 +55,11 @@ def create_category():
         db.session.refresh(category)
     except IntegrityError:
         db.session.rollback()
+        app.logger.exception("Database constraint error while creating category")
         return jsonify({"error": "gagal membuat kategori"}), 409
+    except SQLAlchemyError:
+        db.session.rollback()
+        app.logger.exception("Database error while creating category")
+        return jsonify({"error": "gagal membuat kategori"}), 500
 
     return jsonify({"message": "kategori berhasil dibuat", "category": category.to_dict()}), 201

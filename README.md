@@ -78,6 +78,7 @@ revoshop/
 | `GET /products`          | Hardcoded (list of dict) | Sesuai scope warm-up Checkpoint 2, `jsonify()`                                                                      |
 | `GET /products/<int:id>` | Hardcoded                | 404 jika id tidak ada di list                                                                                       |
 | `POST /register`         | DB                       | `role` dikunci `"customer"` di server                                                                               |
+| `POST /login`            | DB                       | Memverifikasi password dengan hash tersimpan; kredensial salah mendapat 401                                         |
 | `GET /users`             | DB                       | List semua user + `orders_count`                                                                                    |
 | `GET /users/<uuid:id>`   | DB                       | 200 / 404 (tidak ditemukan) / 400 (format UUID salah)                                                               |
 | `POST /categories`       | DB                       | Validasi nama unik, `is_active` boolean                                                                             |
@@ -127,6 +128,7 @@ revoshop/
 - `GET /products` → 200, 5 item hardcoded
 - `GET /products/2` → 200 · `GET /products/999` → 404
 - `POST /register` dengan `role: "admin"` di body → tetap tersimpan sebagai `"customer"`
+- `POST /login` dengan email dan password valid → 200 · password salah atau email tidak terdaftar → 401
 - `GET /users/<id>` valid → 200 · id tidak ada → 404 · format salah → 400
 - `POST /products` dengan `name` >120 karakter → 400 · `price: "NaN"` / `"Infinity"` → 400
 - `POST /orders` dengan `quantity: 1.9` atau `2.0` → 400 · dua `product_id` sama dalam satu order → 400

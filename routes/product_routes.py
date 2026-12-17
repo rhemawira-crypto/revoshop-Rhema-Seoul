@@ -1,6 +1,6 @@
 from flask import Blueprint, jsonify
-from sqlalchemy.exc import IntegrityError
-from app import db
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from app import app, db
 from models import Category, Product
 from routes.helpers import get_json_dict, parse_uuid, parse_decimal
 
@@ -85,7 +85,12 @@ def create_product():
         db.session.refresh(product)
     except IntegrityError:
         db.session.rollback()
-        return jsonify({"error": "gagal menyimpan produk"}), 400
+        app.logger.exception("Database constraint error while creating product")
+        return jsonify({"error": "gagal menyimpan produk"}), 409
+    except SQLAlchemyError:
+        db.session.rollback()
+        app.logger.exception("Database error while creating product")
+        return jsonify({"error": "gagal menyimpan produk"}), 500
 
     payload = product.to_dict()
     payload["category"] = product.category.to_dict() if product.category else None

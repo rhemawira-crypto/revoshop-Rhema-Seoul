@@ -1,6 +1,6 @@
 from flask import Blueprint, jsonify
-from sqlalchemy.exc import IntegrityError
-from app import db
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from app import app, db
 from models import User
 from routes.helpers import get_json_dict, parse_uuid  #
 
@@ -47,12 +47,38 @@ def register():
         db.session.add(user)
         db.session.commit()
         db.session.refresh(user)
-    except IntegrityError as e:
+    except IntegrityError:
         db.session.rollback()
-        print("REGISTER INTEGRITY ERROR:", str(e.orig) if getattr(e, "orig", None) else str(e))
+        app.logger.exception("Database constraint error while registering user")
         return jsonify({"error": "gagal mendaftarkan user"}), 409
+    except SQLAlchemyError:
+        db.session.rollback()
+        app.logger.exception("Database error while registering user")
+        return jsonify({"error": "gagal mendaftarkan user"}), 500
 
     return jsonify({"message": "registrasi berhasil", "user": user.to_dict()}), 201
+
+
+@user_bp.route("/login", methods=["POST"])
+def login():
+    data = get_json_dict()
+    if data is None:
+        return jsonify({"error": "request body harus berupa JSON object"}), 400
+
+    raw_email = data.get("email")
+    raw_password = data.get("password")
+    email = raw_email.strip().lower() if isinstance(raw_email, str) else ""
+    password = raw_password if isinstance(raw_password, str) else ""
+
+    if not email or not password:
+        return jsonify({"error": "email dan password wajib diisi"}), 400
+
+    user = User.query.filter_by(email=email).first()
+    if user is None or not user.check_password(password):
+        return jsonify({"error": "email atau password salah"}), 401
+
+    return jsonify({"message": "login berhasil", "user": user.to_dict()}), 200
+
 
 @user_bp.route("/users", methods=["GET"])
 def get_users():

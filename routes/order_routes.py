@@ -1,6 +1,7 @@
 from decimal import Decimal
 from flask import Blueprint, jsonify
-from app import db
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from app import app, db
 from models import User, Product, Order, OrderItem
 from routes.helpers import get_json_dict, parse_uuid
 
@@ -45,12 +46,12 @@ def create_order():
     if not uid:
         return jsonify({"error": "user_id wajib diisi dengan format UUID valid"}), 400
 
+    if not isinstance(items_payload, list) or len(items_payload) == 0:
+        return jsonify({"error": "items wajib berupa list dan minimal 1 item"}), 400
+
     user = db.session.get(User, uid)
     if not user:
         return jsonify({"error": "user tidak ditemukan"}), 404
-
-    if not isinstance(items_payload, list) or len(items_payload) == 0:
-        return jsonify({"error": "items wajib berupa list dan minimal 1 item"}), 400
 
     # cek duplikasi product_id lebih dulu, sebelum proses stok
     seen_product_ids = set()
@@ -66,6 +67,7 @@ def create_order():
 
     total_amount = Decimal("0.00")
     order_items = []
+    products_to_decrement = []
 
     for entry in items_payload:
         if not isinstance(entry, dict):
@@ -101,7 +103,7 @@ def create_order():
 
         unit_price = Decimal(str(product.price))
         total_amount += unit_price * qty
-        product.stock -= qty
+        products_to_decrement.append((product, qty))
 
         order_items.append(
             OrderItem(product_id=pid, quantity=qty, unit_price=unit_price)
@@ -111,13 +113,19 @@ def create_order():
     order.items = order_items
 
     try:
+        for product, quantity in products_to_decrement:
+            product.stock -= quantity
         db.session.add(order)
         db.session.commit()
         db.session.refresh(order)
-    except Exception as e:
+    except IntegrityError:
         db.session.rollback()
-        print("CREATE ORDER ERROR:", str(e.orig) if getattr(e, "orig", None) else str(e))
-        return jsonify({"error": "gagal membuat order"}), 400
+        app.logger.exception("Database constraint error while creating order")
+        return jsonify({"error": "gagal membuat order"}), 409
+    except SQLAlchemyError:
+        db.session.rollback()
+        app.logger.exception("Database error while creating order")
+        return jsonify({"error": "gagal membuat order"}), 500
 
     payload = order.to_dict()
     payload["user"] = (
