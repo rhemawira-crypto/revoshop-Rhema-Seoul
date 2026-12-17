@@ -23,7 +23,7 @@
 
 - **Role dikunci di server** — `POST /register` mengabaikan `role` dari payload client; `role` selalu di-set `"customer"` di kode, tidak pernah dibaca dari input user. Mencegah privilege escalation ke `admin`.
 - **Kredensial DB di `.env`** — `app.py` membaca `DATABASE_URL` murni dari environment variable (`os.environ.get`), tanpa fallback password hardcode. Password PostgreSQL yang sempat ter-commit ke git history sudah dirotasi.
-- **Tidak ada kebocoran detail error DB** — response error ke client selalu pesan generik (mis. `"gagal membuat order"`); detail exception asli hanya di-log ke terminal server (`print(...)`), tidak pernah dikirim ke client.
+- **Database error details stay server-side** — API errors use JSON with actionable English messages. A single validation error is returned as `{"error": "..."}`; multiple validation errors use `{"errors": ["...", "..."]}`. Database exception details are logged on the server and never returned to clients.
 - **Migrasi `role` terpisah dari tabel awal** — migrasi pertama (`create_initials_table`) membuat seluruh tabel (termasuk `username` di `users`) **tanpa** kolom `role`; migrasi kedua (`add_role_column_to_users`) menambahkan `role` dengan `server_default='customer'`, dibuktikan tidak mengganggu baris lama.
 - **FK `products.category_id` diperbaiki jadi `ON DELETE RESTRICT`** (sebelumnya `SET NULL`, padahal kolomnya `NOT NULL` — kontradiktif dan berisiko error saat kategori dihapus).
 - **Validasi input diperketat** agar tidak memicu HTTP 500:

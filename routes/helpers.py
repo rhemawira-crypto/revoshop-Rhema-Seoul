@@ -1,7 +1,15 @@
 import re
 import uuid
 from decimal import Decimal, InvalidOperation
-from flask import request
+from flask import jsonify, request
+
+
+def json_error_response(messages, status_code=400):
+    if len(messages) == 1:
+        payload = {"error": messages[0]}
+    else:
+        payload = {"errors": messages}
+    return jsonify(payload), status_code
 
 
 def parse_uuid(value):

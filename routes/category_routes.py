@@ -2,7 +2,7 @@ from flask import Blueprint, jsonify
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from app import app, db
 from models import Category
-from routes.helpers import get_json_dict, make_slug
+from routes.helpers import get_json_dict, json_error_response, make_slug
 
 category_bp = Blueprint("categories", __name__, url_prefix="/categories")
 
@@ -22,15 +22,22 @@ def get_categories():
 def create_category():
     data = get_json_dict()
     if data is None:
-        return jsonify({"error": "request body harus berupa JSON object"}), 400
+        return json_error_response(["request body must be a JSON object."])
 
     raw_name = data.get("name")
     raw_slug = data.get("slug")
     raw_is_active = data.get("is_active")
 
     name = raw_name.strip() if isinstance(raw_name, str) else ""
+    errors = []
     if not name:
-        return jsonify({"error": "name kategori wajib diisi"}), 400
+        errors.append("name is required.")
+
+    if raw_is_active is not None and not isinstance(raw_is_active, bool):
+        errors.append("is_active must be a boolean (true or false).")
+
+    if errors:
+        return json_error_response(errors)
 
     if isinstance(raw_slug, str) and raw_slug.strip():
         slug = make_slug(raw_slug)
@@ -39,13 +46,11 @@ def create_category():
 
     if raw_is_active is None:
         is_active = True
-    elif isinstance(raw_is_active, bool):
-        is_active = raw_is_active
     else:
-        return jsonify({"error": "is_active harus berupa boolean (true/false)"}), 400
+        is_active = raw_is_active
 
     if Category.query.filter_by(name=name).first() is not None:
-        return jsonify({"error": "nama kategori sudah ada"}), 409
+        return jsonify({"error": "A category with this name already exists."}), 409
 
     category = Category(name=name, slug=slug, is_active=is_active)
 
@@ -56,10 +61,10 @@ def create_category():
     except IntegrityError:
         db.session.rollback()
         app.logger.exception("Database constraint error while creating category")
-        return jsonify({"error": "gagal membuat kategori"}), 409
+        return jsonify({"error": "Could not create category because of a database conflict."}), 409
     except SQLAlchemyError:
         db.session.rollback()
         app.logger.exception("Database error while creating category")
-        return jsonify({"error": "gagal membuat kategori"}), 500
+        return jsonify({"error": "Could not create category due to a database error."}), 500
 
-    return jsonify({"message": "kategori berhasil dibuat", "category": category.to_dict()}), 201
+    return jsonify({"message": "Category created successfully.", "category": category.to_dict()}), 201

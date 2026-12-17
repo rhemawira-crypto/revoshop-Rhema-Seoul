@@ -3,7 +3,7 @@ from flask import Blueprint, jsonify
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from app import app, db
 from models import User, Product, Order, OrderItem
-from routes.helpers import get_json_dict, parse_uuid
+from routes.helpers import get_json_dict, json_error_response, parse_uuid
 
 order_bp = Blueprint("orders", __name__, url_prefix="/orders")
 
@@ -38,68 +38,80 @@ def get_orders():
 def create_order():
     data = get_json_dict()
     if data is None:
-        return jsonify({"error": "request body harus berupa JSON object"}), 400
+        return json_error_response(["request body must be a JSON object."])
 
     uid = parse_uuid(data.get("user_id"))
     items_payload = data.get("items")
 
+    errors = []
     if uid is None:
-        return jsonify({"error": "user_id wajib diisi dengan format UUID valid"}), 400
-
+        errors.append("user_id is required and must be a valid UUID.")
     if not isinstance(items_payload, list) or len(items_payload) == 0:
-        return jsonify({"error": "items wajib berupa list dan minimal 1 item"}), 400
+        errors.append("items must be a non-empty array.")
+
+    seen_product_ids = set()
+    validated_items = []
+    if isinstance(items_payload, list):
+        for index, entry in enumerate(items_payload):
+            if not isinstance(entry, dict):
+                errors.append(f"items[{index}] must be a JSON object.")
+                continue
+
+            item_is_valid = True
+            pid = parse_uuid(entry.get("product_id"))
+            if pid is None:
+                errors.append(f"items[{index}].product_id must be a valid UUID.")
+                item_is_valid = False
+            elif pid in seen_product_ids:
+                errors.append(f"items[{index}].product_id duplicates another item.")
+                item_is_valid = False
+            else:
+                seen_product_ids.add(pid)
+
+            raw_qty = entry.get("quantity")
+            if isinstance(raw_qty, bool) or not isinstance(raw_qty, int):
+                errors.append(f"items[{index}].quantity must be an integer.")
+                item_is_valid = False
+            elif raw_qty <= 0:
+                errors.append(f"items[{index}].quantity must be greater than 0.")
+                item_is_valid = False
+
+            if item_is_valid:
+                validated_items.append((index, pid, raw_qty))
+
+    if errors:
+        return json_error_response(errors)
 
     user = db.session.get(User, uid)
     if user is None:
-        return jsonify({"error": "user tidak ditemukan"}), 404
-
-    # cek duplikasi product_id lebih dulu, sebelum proses stok
-    seen_product_ids = set()
-    for entry in items_payload:
-        if isinstance(entry, dict):
-            pid_check = parse_uuid(entry.get("product_id"))
-            if pid_check is not None:
-                if pid_check in seen_product_ids:
-                    return jsonify({
-                        "error": "product_id tidak boleh duplikat dalam satu order; gabungkan quantity-nya menjadi satu item"
-                    }), 400
-                seen_product_ids.add(pid_check)
+        return jsonify({"error": "The specified user was not found."}), 404
 
     total_amount = Decimal("0.00")
     order_items = []
     products_to_decrement = []
 
-    for entry in items_payload:
-        if not isinstance(entry, dict):
-            return jsonify({"error": "setiap item pada items harus berupa JSON object"}), 400
-
-        pid = parse_uuid(entry.get("product_id"))
-        if pid is None:
-            return jsonify({"error": "format product_id tidak valid"}), 400
-
-        raw_qty = entry.get("quantity")
-        if isinstance(raw_qty, bool) or not isinstance(raw_qty, int):
-            return jsonify({"error": "quantity harus berupa bilangan bulat (integer), bukan desimal/boolean"}), 400
-
-        qty = raw_qty
-        if qty <= 0:
-            return jsonify({"error": "quantity harus > 0"}), 400
-
+    for index, pid, qty in validated_items:
 
         product = db.session.get(Product, pid)
         if product is None:
-            return jsonify({"error": f"produk {pid} tidak ditemukan"}), 404
+            return jsonify({"error": f"items[{index}].product_id references an unknown product."}), 404
 
         if product.category is not None and product.category.is_active is False:
             return jsonify({
-                "error": f"produk '{product.name}' tidak dapat dipesan karena kategorinya tidak aktif"
+                "error": f"items[{index}]: product '{product.name}' cannot be ordered because its category is inactive."
             }), 409
 
-        if product.stock is None or product.stock < qty:
-            return jsonify({"error": f"stok produk '{product.name}' tidak mencukupi"}), 409
+        if product.stock is None:
+            return jsonify({
+                "error": f"Stock is not configured for product '{product.name}'."
+            }), 409
+        if product.stock < qty:
+            return jsonify({
+                "error": f"Insufficient stock for product '{product.name}': requested {qty}, available {product.stock}."
+            }), 409
 
         if product.price is None:
-            return jsonify({"error": f"harga produk '{product.name}' belum diatur"}), 400
+            return jsonify({"error": f"Product '{product.name}' does not have a price configured."}), 400
 
         unit_price = Decimal(str(product.price))
         total_amount += unit_price * qty
@@ -121,11 +133,11 @@ def create_order():
     except IntegrityError:
         db.session.rollback()
         app.logger.exception("Database constraint error while creating order")
-        return jsonify({"error": "gagal membuat order"}), 409
+        return jsonify({"error": "Could not create order because of a database conflict."}), 409
     except SQLAlchemyError:
         db.session.rollback()
         app.logger.exception("Database error while creating order")
-        return jsonify({"error": "gagal membuat order"}), 500
+        return jsonify({"error": "Could not create order due to a database error."}), 500
 
     payload = order.to_dict()
     payload["user"] = (
@@ -142,4 +154,4 @@ def create_order():
         }
         for oi in (order.items or [])
     ]
-    return jsonify({"message": "order berhasil dibuat", "order": payload}), 201
+    return jsonify({"message": "Order created successfully.", "order": payload}), 201
