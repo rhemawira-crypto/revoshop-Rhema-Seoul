@@ -16,7 +16,7 @@ def get_orders():
         order_dict = o.to_dict()
         order_dict["user"] = (
             {"id": str(o.user.id), "name": o.user.name, "email": o.user.email}
-            if o.user
+            if o.user is not None
             else None
         )
         items_list = []
@@ -24,7 +24,7 @@ def get_orders():
             oi_dict = oi.to_dict()
             oi_dict["product"] = (
                 {"id": str(oi.product.id), "name": oi.product.name}
-                if oi.product
+                if oi.product is not None
                 else None
             )
             items_list.append(oi_dict)
@@ -43,14 +43,14 @@ def create_order():
     uid = parse_uuid(data.get("user_id"))
     items_payload = data.get("items")
 
-    if not uid:
+    if uid is None:
         return jsonify({"error": "user_id wajib diisi dengan format UUID valid"}), 400
 
     if not isinstance(items_payload, list) or len(items_payload) == 0:
         return jsonify({"error": "items wajib berupa list dan minimal 1 item"}), 400
 
     user = db.session.get(User, uid)
-    if not user:
+    if user is None:
         return jsonify({"error": "user tidak ditemukan"}), 404
 
     # cek duplikasi product_id lebih dulu, sebelum proses stok
@@ -58,7 +58,7 @@ def create_order():
     for entry in items_payload:
         if isinstance(entry, dict):
             pid_check = parse_uuid(entry.get("product_id"))
-            if pid_check:
+            if pid_check is not None:
                 if pid_check in seen_product_ids:
                     return jsonify({
                         "error": "product_id tidak boleh duplikat dalam satu order; gabungkan quantity-nya menjadi satu item"
@@ -74,7 +74,7 @@ def create_order():
             return jsonify({"error": "setiap item pada items harus berupa JSON object"}), 400
 
         pid = parse_uuid(entry.get("product_id"))
-        if not pid:
+        if pid is None:
             return jsonify({"error": "format product_id tidak valid"}), 400
 
         raw_qty = entry.get("quantity")
@@ -87,10 +87,10 @@ def create_order():
 
 
         product = db.session.get(Product, pid)
-        if not product:
+        if product is None:
             return jsonify({"error": f"produk {pid} tidak ditemukan"}), 404
 
-        if product.category and product.category.is_active is False:
+        if product.category is not None and product.category.is_active is False:
             return jsonify({
                 "error": f"produk '{product.name}' tidak dapat dipesan karena kategorinya tidak aktif"
             }), 409
@@ -130,13 +130,15 @@ def create_order():
     payload = order.to_dict()
     payload["user"] = (
         {"id": str(order.user.id), "name": order.user.name, "email": order.user.email}
-        if order.user
+        if order.user is not None
         else None
     )
     payload["items"] = [
         {
             **oi.to_dict(),
-            "product_name": oi.product.name if oi.product else None,
+            "product_name": (
+                oi.product.name if oi.product is not None else None
+            ),
         }
         for oi in (order.items or [])
     ]

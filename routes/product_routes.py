@@ -48,11 +48,11 @@ def create_product():
         return jsonify({"error": "name maksimal 120 karakter"}), 400
 
     cid = parse_uuid(category_id)
-    if not cid:
+    if cid is None:
         return jsonify({"error": "format category_id tidak valid"}), 400
 
     category = db.session.get(Category, cid)
-    if not category:
+    if category is None:
         return jsonify({"error": "category_id tidak ditemukan"}), 404
     if category.is_active is False:
         return jsonify({"error": f"kategori '{category.name}' sedang tidak aktif"}), 400
@@ -74,7 +74,7 @@ def create_product():
     if stock < 0:
         return jsonify({"error": "stock tidak boleh negatif"}), 400
 
-    if Product.query.filter_by(name=name).first():
+    if Product.query.filter_by(name=name).first() is not None:
         return jsonify({"error": "nama produk sudah terdaftar"}), 409
 
     product = Product(category_id=cid, name=name, price=price, stock=stock)
@@ -93,6 +93,8 @@ def create_product():
         return jsonify({"error": "gagal menyimpan produk"}), 500
 
     payload = product.to_dict()
-    payload["category"] = product.category.to_dict() if product.category else None
+    payload["category"] = (
+        product.category.to_dict() if product.category is not None else None
+    )
     return jsonify({"message": "produk berhasil dibuat", "product": payload}), 201
 

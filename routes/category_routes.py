@@ -44,7 +44,7 @@ def create_category():
     else:
         return jsonify({"error": "is_active harus berupa boolean (true/false)"}), 400
 
-    if Category.query.filter_by(name=name).first():
+    if Category.query.filter_by(name=name).first() is not None:
         return jsonify({"error": "nama kategori sudah ada"}), 409
 
     category = Category(name=name, slug=slug, is_active=is_active)

@@ -34,10 +34,10 @@ def register():
     if len(password) < 6:
         return jsonify({"error": "password minimal 6 karakter"}), 400
 
-    if User.query.filter_by(email=email).first():
+    if User.query.filter_by(email=email).first() is not None:
         return jsonify({"error": "email sudah terdaftar"}), 409
 
-    if User.query.filter_by(username=username).first():
+    if User.query.filter_by(username=username).first() is not None:
         return jsonify({"error": "username sudah terdaftar"}), 409
 
     user = User(username=username, name=name, email=email, role="customer")
@@ -93,11 +93,11 @@ def get_users():
 @user_bp.route("/users/<user_id>", methods=["GET"])
 def get_user_by_id(user_id):
     uid = parse_uuid(user_id)
-    if not uid:
+    if uid is None:
         return jsonify({"error": "format user_id tidak valid"}), 400
 
     user = db.session.get(User, uid)
-    if not user:
+    if user is None:
         return jsonify({"error": "user tidak ditemukan"}), 404
 
     user_dict = user.to_dict()
