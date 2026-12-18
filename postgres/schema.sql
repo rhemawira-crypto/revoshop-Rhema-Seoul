@@ -17,9 +17,11 @@ CREATE DATABASE revoshop_db;
 -- ---------- users ----------
 CREATE TABLE users (
     id          	UUID 		PRIMARY KEY DEFAULT gen_random_uuid(),
+    username        VARCHAR(50) 	NOT NULL UNIQUE,
     name        	VARCHAR(100) 	NOT NULL,
     email       	VARCHAR(150) 	NOT NULL UNIQUE,
-    password_hash	VARCHAR(100)	NOT NULL,
+    password_hash	VARCHAR(255)	NOT NULL,
+    role            VARCHAR(20) 	NOT NULL DEFAULT 'customer',
     created_at  	TIMESTAMPTZ 	NOT NULL DEFAULT NOW()
 );
 
@@ -59,7 +61,7 @@ CREATE TABLE order_items (
     product_id  UUID 		NOT NULL ,
     quantity    INTEGER 	NOT NULL CONSTRAINT quantity_non_negative CHECK (quantity > 0),
     unit_price	NUMERIC(14,2)	NOT NULL CONSTRAINT unit_price_non_negative CHECK (unit_price >= 0), --lock price
-    updated_at 	TIMESTAMPTZ	NOT NULL DEFAULT NOW(),
+    created_at 	TIMESTAMPTZ	NOT NULL DEFAULT NOW(),
     PRIMARY KEY (order_id, product_id),
     CONSTRAINT fk_items_order 
 	FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,

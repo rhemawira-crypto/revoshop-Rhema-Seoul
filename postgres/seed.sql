@@ -8,13 +8,13 @@
 -- PART 1: Seed users
 -- id (UUID) dan created_at (TIMESTAMPTZ) terisi otomatis
 -- ---------------------------------------------------------------------
-INSERT INTO users (name, email, password_hash) VALUES
-('Alice Johnson',  'alice@example.com',  '$2b$12$examplehashalice00000000000000000000000000000000001'),
-('Bob Smith',      'bob@example.com',    '$2b$12$examplehashbob000000000000000000000000000000000002'),
-('Carla Gomez',    'carla@example.com',  '$2b$12$examplehashcarla0000000000000000000000000000000003'),
-('David Lee',      'david@example.com',  '$2b$12$examplehashdavid0000000000000000000000000000000004'),
-('Emma Wilson',    'emma@example.com',   '$2b$12$examplehashemma00000000000000000000000000000000005'),
-('Farid Hassan',   'farid@example.com',  '$2b$12$examplehashfarid0000000000000000000000000000000006');
+INSERT INTO users (username, name, email, password_hash) VALUES
+('alice',  'Alice Johnson',  'alice@example.com',  '$2b$12$examplehashalice00000000000000000000000000000000001'),
+('bob',    'Bob Smith',      'bob@example.com',    '$2b$12$examplehashbob000000000000000000000000000000000002'),
+('carla',  'Carla Gomez',    'carla@example.com',  '$2b$12$examplehashcarla0000000000000000000000000000000003'),
+('david',  'David Lee',      'david@example.com',  '$2b$12$examplehashdavid0000000000000000000000000000000004'),
+('emma',   'Emma Wilson',    'emma@example.com',   '$2b$12$examplehashemma00000000000000000000000000000000005'),
+('farid',  'Farid Hassan',   'farid@example.com',  '$2b$12$examplehashfarid0000000000000000000000000000000006');
 
 
 -- ---------------------------------------------------------------------
