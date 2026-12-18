@@ -14,6 +14,16 @@ if not db_uri:
     raise RuntimeError(
         "DATABASE_URL is not configured. Copy .env.example to .env and set the database connection string."
     )
+secret_key = os.environ.get("SECRET_KEY")
+if not secret_key:
+    raise RuntimeError(
+        "SECRET_KEY is not configured. Copy .env.example to .env and set a secret key."
+    )
+app.config["SECRET_KEY"] = secret_key
+
+debug_mode = os.environ.get("FLASK_DEBUG", "False").strip().lower() in ("1", "true", "yes")
+app.config["DEBUG"] = debug_mode
+
 app.config["SQLALCHEMY_DATABASE_URI"] = db_uri
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
@@ -60,3 +70,7 @@ def handle_unexpected_error(error):
     return jsonify({
         "error": "An unexpected server error occurred. Please try again."
     }), 500
+
+
+if __name__ == "__main__":
+    app.run(debug=app.config["DEBUG"])
