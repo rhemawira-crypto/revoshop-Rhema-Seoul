@@ -4,6 +4,35 @@ from decimal import Decimal, InvalidOperation
 from flask import jsonify, request
 
 
+def validate_category_payload(data, require_all=True):
+    values = {}
+    errors = []
+
+    if "name" in data or require_all:
+        raw_name = data.get("name")
+        name = raw_name.strip() if isinstance(raw_name, str) else ""
+        if not name:
+            errors.append("name is required.")
+        else:
+            values["name"] = name
+
+    if "slug" in data:
+        values["slug"] = data["slug"]
+
+    if "is_active" in data:
+        is_active = data["is_active"]
+        if not isinstance(is_active, bool):
+            errors.append("is_active must be a boolean (true or false).")
+        else:
+            values["is_active"] = is_active
+    elif require_all:
+        values["is_active"] = True
+
+    if errors:
+        return errors, None
+    return None, values
+
+
 def validate_product_payload(data, require_all=True):
     values = {}
     errors = []
