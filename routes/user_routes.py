@@ -4,15 +4,10 @@ from app import app, db
 from models import User
 from routes.helpers import get_json_dict, json_error_response, parse_uuid
 
-user_bp = Blueprint("users", __name__)
+user_bp = Blueprint("users", __name__, url_prefix="/users")
 
 
-@user_bp.route("/", methods=["GET"])
-def index():
-    return jsonify({"status": "ok", "message": "RevoShop API Checkpoint 2"}), 200
-
-
-@user_bp.route("/register", methods=["POST"])
+@user_bp.route("", methods=["POST"])
 def register():
     data = get_json_dict()
     if data is None:
@@ -72,7 +67,7 @@ def register():
     return jsonify({"message": "Registration completed successfully.", "user": user.to_dict()}), 201
 
 
-@user_bp.route("/users", methods=["GET"])
+@user_bp.route("", methods=["GET"])
 def get_users():
     users = User.query.order_by(User.created_at.desc()).all()
     results = []
@@ -82,7 +77,7 @@ def get_users():
         results.append(user_dict)
     return jsonify({"count": len(results), "users": results}), 200
 
-@user_bp.route("/users/<user_id>", methods=["GET"])
+@user_bp.route("/<user_id>", methods=["GET"])
 def get_user_by_id(user_id):
     uid = parse_uuid(user_id)
     if uid is None:

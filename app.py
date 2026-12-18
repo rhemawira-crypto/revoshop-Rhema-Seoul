@@ -27,6 +27,11 @@ from routes import register_blueprints  # noqa: E402
 register_blueprints(app)
 
 
+@app.route("/", methods=["GET"])
+def index():
+    return jsonify({"status": "ok", "message": "RevoShop API Checkpoint 3"}), 200
+
+
 @app.errorhandler(HTTPException)
 def handle_http_error(error):
     status_code = error.code or 500

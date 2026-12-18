@@ -3,7 +3,7 @@ from flask import Blueprint, jsonify
 from models import User
 from routes.helpers import get_json_dict, json_error_response
 
-session_bp = Blueprint("sessions", __name__)
+session_bp = Blueprint("sessions", __name__, url_prefix="/auth")
 
 
 @session_bp.route("/login", methods=["POST"])
