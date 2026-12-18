@@ -1,16 +1,33 @@
 from decimal import Decimal
-from flask import Blueprint, jsonify
+from flask import Blueprint, jsonify, request
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from app import app, db
 from models import User, Product, Order, OrderItem
 from routes.helpers import get_json_dict, json_error_response, parse_uuid
 
 order_bp = Blueprint("orders", __name__, url_prefix="/orders")
+ORDER_STATUSES = ("pending", "processing", "shipped", "delivered", "cancelled")
 
 
 @order_bp.route("", methods=["GET"])
 def get_orders():
-    orders = Order.query.order_by(Order.order_date.desc()).all()
+    user_id = request.args.get("user_id")
+    if user_id is None:
+        return jsonify({"error": "user_id query parameter is required."}), 400
+
+    uid = parse_uuid(user_id)
+    if uid is None:
+        return jsonify({"error": "user_id must be a valid UUID."}), 400
+
+    user = db.session.get(User, uid)
+    if user is None:
+        return jsonify({"error": "The specified user was not found."}), 404
+
+    orders = (
+        Order.query.filter_by(user_id=uid)
+        .order_by(Order.order_date.desc())
+        .all()
+    )
     results = []
     for o in orders:
         order_dict = o.to_dict()
@@ -32,6 +49,40 @@ def get_orders():
         results.append(order_dict)
 
     return jsonify({"count": len(results), "orders": results}), 200
+
+
+@order_bp.route("/<order_id>", methods=["GET"])
+def get_order_by_id(order_id):
+    oid = parse_uuid(order_id)
+    if oid is None:
+        return jsonify({"error": "The order ID must be a valid UUID."}), 400
+
+    order = db.session.get(Order, oid)
+    if order is None:
+        return jsonify({"error": "The requested order was not found."}), 404
+
+    payload = order.to_dict()
+    payload["user"] = (
+        {"id": str(order.user.id), "name": order.user.name, "email": order.user.email}
+        if order.user is not None
+        else None
+    )
+    items_list = []
+    for item in (order.items or []):
+        item_dict = item.to_dict()
+        if item.product is None:
+            item_dict["product"] = None
+        else:
+            product_dict = item.product.to_dict()
+            item_dict["product"] = {
+                "id": product_dict["id"],
+                "name": product_dict["name"],
+                "price": product_dict["price"],
+                "category_id": product_dict["category_id"],
+            }
+        items_list.append(item_dict)
+    payload["items"] = items_list
+    return jsonify(payload), 200
 
 
 @order_bp.route("", methods=["POST"])
@@ -155,3 +206,68 @@ def create_order():
         for oi in (order.items or [])
     ]
     return jsonify({"message": "Order created successfully.", "order": payload}), 201
+
+
+@order_bp.route("/<order_id>", methods=["DELETE"])
+def delete_order(order_id):
+    oid = parse_uuid(order_id)
+    if oid is None:
+        return jsonify({"error": "The order ID must be a valid UUID."}), 400
+
+    order = db.session.get(Order, oid)
+    if order is None:
+        return jsonify({"error": "The requested order was not found."}), 404
+
+    try:
+        db.session.delete(order)
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        app.logger.exception("Database constraint error while deleting order")
+        return jsonify({"error": "Could not delete order because of a database conflict."}), 409
+    except SQLAlchemyError:
+        db.session.rollback()
+        app.logger.exception("Database error while deleting order")
+        return jsonify({"error": "Could not delete order due to a database error."}), 500
+
+    return jsonify({"message": "Order deleted successfully."}), 200
+
+
+@order_bp.route("/<order_id>", methods=["PUT"])
+def update_order(order_id):
+    oid = parse_uuid(order_id)
+    if oid is None:
+        return jsonify({"error": "The order ID must be a valid UUID."}), 400
+
+    order = db.session.get(Order, oid)
+    if order is None:
+        return jsonify({"error": "The requested order was not found."}), 404
+
+    data = get_json_dict()
+    if data is None or "status" not in data:
+        return jsonify({"error": "status is required."}), 400
+
+    status = data["status"]
+    if status not in ORDER_STATUSES:
+        return jsonify({
+            "error": (
+                "status must be one of: pending, processing, shipped, "
+                "delivered, cancelled."
+            )
+        }), 422
+
+    order.status = status
+
+    try:
+        db.session.commit()
+        db.session.refresh(order)
+    except IntegrityError:
+        db.session.rollback()
+        app.logger.exception("Database constraint error while updating order")
+        return jsonify({"error": "Could not update order because of a database conflict."}), 409
+    except SQLAlchemyError:
+        db.session.rollback()
+        app.logger.exception("Database error while updating order")
+        return jsonify({"error": "Could not update order due to a database error."}), 500
+
+    return jsonify(order.to_dict()), 200
