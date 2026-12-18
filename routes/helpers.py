@@ -4,6 +4,64 @@ from decimal import Decimal, InvalidOperation
 from flask import jsonify, request
 
 
+def validate_product_payload(data, require_all=True):
+    values = {}
+    errors = []
+
+    if "name" in data or require_all:
+        raw_name = data.get("name")
+        name = raw_name.strip() if isinstance(raw_name, str) else ""
+        if not name:
+            errors.append("name is required.")
+        elif len(name) > 120:
+            errors.append("name must be 120 characters or fewer.")
+        else:
+            values["name"] = name
+
+    if "category_id" in data or require_all:
+        if data.get("category_id") is None:
+            errors.append("category_id is required.")
+        else:
+            category_id = parse_uuid(data.get("category_id"))
+            if category_id is None:
+                errors.append("category_id must be a valid UUID.")
+            else:
+                values["category_id"] = category_id
+
+    if "price" in data or require_all:
+        if data.get("price") is None:
+            errors.append("price is required.")
+        else:
+            price = parse_decimal(data.get("price"))
+            if price is None or not price.is_finite() or price < 0:
+                errors.append("price must be a finite number greater than or equal to 0.")
+            else:
+                values["price"] = price
+
+    if "stock" in data:
+        stock_raw = data["stock"]
+        if stock_raw is None and require_all:
+            values["stock"] = 0
+        elif isinstance(stock_raw, bool) or not isinstance(stock_raw, (int, str)):
+            errors.append("stock must be a non-negative integer.")
+        else:
+            try:
+                stock = int(stock_raw)
+            except (ValueError, TypeError, OverflowError):
+                errors.append("stock must be a non-negative integer.")
+            else:
+                if stock < 0:
+                    errors.append("stock must be a non-negative integer.")
+                else:
+                    values["stock"] = stock
+    elif require_all:
+        values["stock"] = 0
+
+    if errors:
+        return errors, None
+    return None, values
+
+
 def json_error_response(messages, status_code=400):
     if len(messages) == 1:
         payload = {"error": messages[0]}
