@@ -37,6 +37,7 @@ setuptools==84.2.1
 SQLAlchemy==2.1.10
 typing_extensions==4.16.0
 urllib3==2.8.1
+waitress==3.0.2
 Werkzeug==3.1.9
 zope.event==6.2
 zope.interface==8.7

@@ -3,7 +3,7 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16+-316192?style=flat&logo=postgresql&logoColor=white)
 ![Flask](https://img.shields.io/badge/Flask-REST%20API-000000?style=flat&logo=flask&logoColor=white)
 ![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-ORM-137A7F?style=flat)
-![Status](https://img.shields.io/badge/Checkpoint-3%20(Final)-success?style=flat)
+![Status](<https://img.shields.io/badge/Checkpoint-3%20(Final)-success?style=flat>)
 ![pytest](https://img.shields.io/badge/pytest-test%20suite-0A9EDC?style=flat&logo=pytest&logoColor=white)
 ![Locust](https://img.shields.io/badge/Locust-load%20testing-00A98F?style=flat)
 
@@ -67,27 +67,27 @@ backend-project/
 
 Saat ini endpoint tidak mewajibkan bearer token atau autentikasi sesi. `POST /auth/login` memverifikasi kredensial dan mengembalikan data user, tetapi belum menerbitkan token.
 
-| Method & Path | Auth note | Keterangan |
-|---|---|---|
-| `POST /users` | Publik | Registrasi user baru; role ditetapkan server sebagai `customer`. |
-| `POST /auth/login` | Publik | Login menggunakan email dan password. |
-| `GET /users` | Publik | Daftar user dengan jumlah order. |
-| `GET /users/<id>` | Publik | Detail user dan jumlah order; ID harus berupa UUID. |
-| `GET /products` | Publik | Daftar products dari database. |
-| `GET /products/<id>` | Publik | Detail product, termasuk category. |
-| `POST /products` | Publik | Membuat product dengan payload tervalidasi. |
-| `PUT /products/<id>` | Publik | Memperbarui data product. |
-| `DELETE /products/<id>` | Publik | Menghapus product jika tidak direferensikan order aktif. |
-| `GET /categories` | Publik | Daftar categories beserta jumlah product. |
-| `GET /categories/<id>` | Publik | Detail category beserta products terkait. |
-| `POST /categories` | Publik | Membuat category. |
-| `PUT /categories/<id>` | Publik | Memperbarui category. |
-| `DELETE /categories/<id>` | Publik | Menghapus category jika tidak memiliki product terkait. |
-| `GET /orders?user_id=<uuid>` | Publik | Daftar order milik user yang ditentukan, termasuk item dan detail ringkas product. |
-| `GET /orders/<id>` | Publik | Detail order beserta items, user, dan detail product. |
-| `POST /orders` | Publik | Membuat order; memvalidasi item, stok, dan harga lalu mengurangi stok. |
-| `PUT /orders/<id>` | Publik | Memperbarui status order saja. |
-| `DELETE /orders/<id>` | Publik | Menghapus order. |
+| Method & Path                | Auth note | Keterangan                                                                         |
+| ---------------------------- | --------- | ---------------------------------------------------------------------------------- |
+| `POST /users`                | Publik    | Registrasi user baru; role ditetapkan server sebagai `customer`.                   |
+| `POST /auth/login`           | Publik    | Login menggunakan email dan password.                                              |
+| `GET /users`                 | Publik    | Daftar user dengan jumlah order.                                                   |
+| `GET /users/<id>`            | Publik    | Detail user dan jumlah order; ID harus berupa UUID.                                |
+| `GET /products`              | Publik    | Daftar products dari database.                                                     |
+| `GET /products/<id>`         | Publik    | Detail product, termasuk category.                                                 |
+| `POST /products`             | Publik    | Membuat product dengan payload tervalidasi.                                        |
+| `PUT /products/<id>`         | Publik    | Memperbarui data product.                                                          |
+| `DELETE /products/<id>`      | Publik    | Menghapus product jika tidak direferensikan order aktif.                           |
+| `GET /categories`            | Publik    | Daftar categories beserta jumlah product.                                          |
+| `GET /categories/<id>`       | Publik    | Detail category beserta products terkait.                                          |
+| `POST /categories`           | Publik    | Membuat category.                                                                  |
+| `PUT /categories/<id>`       | Publik    | Memperbarui category.                                                              |
+| `DELETE /categories/<id>`    | Publik    | Menghapus category jika tidak memiliki product terkait.                            |
+| `GET /orders?user_id=<uuid>` | Publik    | Daftar order milik user yang ditentukan, termasuk item dan detail ringkas product. |
+| `GET /orders/<id>`           | Publik    | Detail order beserta items, user, dan detail product.                              |
+| `POST /orders`               | Publik    | Membuat order; memvalidasi item, stok, dan harga lalu mengurangi stok.             |
+| `PUT /orders/<id>`           | Publik    | Memperbarui status order saja.                                                     |
+| `DELETE /orders/<id>`        | Publik    | Menghapus order.                                                                   |
 
 ## Setup Lokal
 
@@ -177,3 +177,35 @@ locust -f locustfile.py --host=http://127.0.0.1:5000 --web-host=127.0.0.1 --web-
 ```
 
 Di UI, mulai dari 50 user dan naikkan bertahap hingga 200 sesuai kapasitas lingkungan. Journey Locust menjalankan registrasi user, mengambil daftar products, mengambil satu product secara acak, membuat order, lalu mengambil detail order secara berurutan. Pastikan database memiliki user dan product/category aktif yang cukup untuk menjalankan journey tersebut.
+
+## 📸 Screenshots
+
+### Postman — Full CRUD Testing
+
+**GET** `/products` — mengambil daftar produk
+
+![Postman GET](docs/screenshots/postman-get.png)
+
+**POST** `/products` — membuat produk baru
+
+![Postman POST](docs/screenshots/postman-post.png)
+
+**PUT** `/products/<id>` — memperbarui produk
+
+![Postman PUT](docs/screenshots/postman-put.png)
+
+**DELETE** `/products/<id>` — menghapus produk
+
+![Postman DELETE](docs/screenshots/postman-delete.png)
+
+### pgAdmin — Local Database Tables
+
+Tabel `users`, `categories`, `products`, `orders`, dan `order_items` setelah seed data dijalankan:
+
+![pgAdmin Tables](docs/screenshots/pgadmin-tables.png)
+
+### Locust — Load Test Dashboard (Optional)
+
+Dashboard Locust saat simulasi sequential user journey (register → browse products → create order → fetch order) dijalankan dengan beban 50–200 concurrent users:
+
+![Locust Dashboard](docs/screenshots/locust-dashboard.png)
