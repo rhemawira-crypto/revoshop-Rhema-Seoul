@@ -6,7 +6,12 @@ from app import db
 class Category(db.Model):
     __tablename__ = "categories"
 
-    id = db.Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id = db.Column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+        server_default=db.text("gen_random_uuid()"),
+    )
     name = db.Column(db.String(120), nullable=False, unique=True)
     slug = db.Column(db.String(120), nullable=True)
     is_active = db.Column(db.Boolean, default=True)

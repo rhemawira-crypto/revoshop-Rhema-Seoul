@@ -7,7 +7,12 @@ from app import db
 class Product(db.Model):
     __tablename__ = "products"
 
-    id = db.Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id = db.Column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+        server_default=db.text("gen_random_uuid()"),
+    )
     category_id = db.Column(
     UUID(as_uuid=True),
     db.ForeignKey("categories.id", ondelete="RESTRICT"),
