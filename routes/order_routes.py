@@ -3,6 +3,7 @@ from flask import Blueprint, jsonify, request
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from app import app, db
 from models import User, Product, Order, OrderItem
+from routes.decorators import token_required
 from routes.helpers import get_json_dict, json_error_response, parse_uuid
 
 order_bp = Blueprint("orders", __name__, url_prefix="/orders")
@@ -10,6 +11,7 @@ ORDER_STATUSES = ("pending", "processing", "shipped", "delivered", "cancelled")
 
 
 @order_bp.route("", methods=["GET"])
+@token_required
 def get_orders():
     user_id = request.args.get("user_id")
     if user_id is None:
@@ -52,6 +54,7 @@ def get_orders():
 
 
 @order_bp.route("/<order_id>", methods=["GET"])
+@token_required
 def get_order_by_id(order_id):
     oid = parse_uuid(order_id)
     if oid is None:
@@ -86,6 +89,7 @@ def get_order_by_id(order_id):
 
 
 @order_bp.route("", methods=["POST"])
+@token_required
 def create_order():
     data = get_json_dict()
     if data is None:
@@ -209,6 +213,7 @@ def create_order():
 
 
 @order_bp.route("/<order_id>", methods=["DELETE"])
+@token_required
 def delete_order(order_id):
     oid = parse_uuid(order_id)
     if oid is None:
@@ -234,6 +239,7 @@ def delete_order(order_id):
 
 
 @order_bp.route("/<order_id>", methods=["PUT"])
+@token_required
 def update_order(order_id):
     oid = parse_uuid(order_id)
     if oid is None:

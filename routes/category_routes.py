@@ -2,6 +2,7 @@ from flask import Blueprint, jsonify
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from app import app, db
 from models import Category, Product
+from routes.decorators import token_required
 from routes.helpers import (
     get_json_dict,
     json_error_response,
@@ -14,6 +15,7 @@ category_bp = Blueprint("categories", __name__, url_prefix="/categories")
 
 
 @category_bp.route("", methods=["GET"])
+@token_required
 def get_categories():
     categories = Category.query.order_by(Category.name.asc()).all()
     results = []
@@ -25,6 +27,7 @@ def get_categories():
 
 
 @category_bp.route("/<category_id>", methods=["GET"])
+@token_required
 def get_category_by_id(category_id):
     cid = parse_uuid(category_id)
     if cid is None:
@@ -42,6 +45,7 @@ def get_category_by_id(category_id):
 
 
 @category_bp.route("", methods=["POST"])
+@token_required
 def create_category():
     data = get_json_dict()
     if data is None:
@@ -83,6 +87,7 @@ def create_category():
 
 
 @category_bp.route("/<category_id>", methods=["PUT"])
+@token_required
 def update_category(category_id):
     cid = parse_uuid(category_id)
     if cid is None:
@@ -136,6 +141,7 @@ def update_category(category_id):
 
 
 @category_bp.route("/<category_id>", methods=["DELETE"])
+@token_required
 def delete_category(category_id):
     cid = parse_uuid(category_id)
     if cid is None:

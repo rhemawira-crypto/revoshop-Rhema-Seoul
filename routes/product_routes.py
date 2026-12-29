@@ -2,6 +2,7 @@ from flask import Blueprint, jsonify
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from app import app, db
 from models import Category, Order, OrderItem, Product
+from routes.decorators import token_required, role_required
 from routes.helpers import (
     get_json_dict,
     json_error_response,
@@ -13,6 +14,7 @@ product_bp = Blueprint("products", __name__, url_prefix="/products")
 
 
 @product_bp.route("", methods=["GET"])
+@token_required
 def get_products():
     products = Product.query.order_by(Product.name.asc()).all()
     results = [product.to_dict() for product in products]
@@ -20,6 +22,7 @@ def get_products():
 
 
 @product_bp.route("/<product_id>", methods=["GET"])
+@token_required
 def get_product_by_id(product_id):
     pid = parse_uuid(product_id)
     if pid is None:
@@ -37,6 +40,7 @@ def get_product_by_id(product_id):
 
 
 @product_bp.route("", methods=["POST"])
+@token_required
 def create_product():
     data = get_json_dict()
     if data is None:
@@ -83,6 +87,7 @@ def create_product():
 
 
 @product_bp.route("/<product_id>", methods=["PUT"])
+@token_required
 def update_product(product_id):
     pid = parse_uuid(product_id)
     if pid is None:
@@ -134,6 +139,8 @@ def update_product(product_id):
 
 
 @product_bp.route("/<product_id>", methods=["DELETE"])
+@token_required
+@role_required("admin")
 def delete_product(product_id):
     pid = parse_uuid(product_id)
     if pid is None:

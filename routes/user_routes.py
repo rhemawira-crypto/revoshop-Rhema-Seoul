@@ -1,7 +1,8 @@
-from flask import Blueprint, jsonify
+from flask import Blueprint, jsonify, g
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from app import app, db
 from models import User
+from routes.decorators import token_required, role_required
 from routes.helpers import get_json_dict, json_error_response, parse_uuid
 
 user_bp = Blueprint("users", __name__, url_prefix="/users")
@@ -68,6 +69,8 @@ def register():
 
 
 @user_bp.route("", methods=["GET"])
+@token_required
+@role_required("admin")
 def get_users():
     users = User.query.order_by(User.created_at.desc()).all()
     results = []
@@ -78,6 +81,7 @@ def get_users():
     return jsonify({"count": len(results), "users": results}), 200
 
 @user_bp.route("/<user_id>", methods=["GET"])
+@token_required
 def get_user_by_id(user_id):
     uid = parse_uuid(user_id)
     if uid is None:
@@ -86,6 +90,11 @@ def get_user_by_id(user_id):
     user = db.session.get(User, uid)
     if user is None:
         return jsonify({"error": "User was not found."}), 404
+
+    if g.current_user.role != "admin" and g.current_user.id != uid:
+        return jsonify({
+            "error": "You do not have permission to access this resource."
+        }), 403
 
     user_dict = user.to_dict()
     user_dict["orders_count"] = len(user.orders) if user.orders is not None else 0
