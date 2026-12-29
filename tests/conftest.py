@@ -1,5 +1,6 @@
 import os
 import sys
+from decimal import Decimal
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -54,3 +55,30 @@ def sample_category(app):
     db.session.add(category)
     db.session.commit()
     return category
+
+
+@pytest.fixture(scope="function")
+def sample_user(app):
+    user = User(
+        username="testuser",
+        email="test@example.com",
+        name="Test User",
+        role="customer",
+    )
+    user.set_password("TestPass123")
+    db.session.add(user)
+    db.session.commit()
+    return user
+
+
+@pytest.fixture(scope="function")
+def sample_product(app, sample_category):
+    product = Product(
+        name="Test Product",
+        category_id=sample_category.id,
+        price=Decimal("50000"),
+        stock=10,
+    )
+    db.session.add(product)
+    db.session.commit()
+    return product

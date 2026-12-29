@@ -37,6 +37,38 @@ def test_get_category_by_id_success(client, sample_category):
     assert body["products"] == []
 
 
+def test_get_category_by_id_with_products(client, sample_category):
+    products = [
+        Product(
+            category_id=sample_category.id,
+            name="Product One",
+            price=10,
+            stock=1,
+        ),
+        Product(
+            category_id=sample_category.id,
+            name="Product Two",
+            price=20,
+            stock=2,
+        ),
+    ]
+    db.session.add_all(products)
+    db.session.commit()
+
+    response = client.get(f"/categories/{sample_category.id}")
+
+    assert response.status_code == 200
+    body = response.get_json()
+    assert len(body["products"]) == 2
+    products_by_name = {product["name"]: product for product in body["products"]}
+    assert products_by_name["Product One"]["price"] == 10.0
+    assert products_by_name["Product Two"]["price"] == 20.0
+    assert "name" in products_by_name["Product One"]
+    assert "price" in products_by_name["Product One"]
+    assert "name" in products_by_name["Product Two"]
+    assert "price" in products_by_name["Product Two"]
+
+
 def test_get_category_by_id_not_found(client):
     response = client.get(f"/categories/{uuid.uuid4()}")
 
@@ -56,6 +88,38 @@ def test_create_category_success(client):
     body = response.get_json()
     assert body["category"]["id"]
     assert body["category"]["slug"] == "electronics"
+
+
+def test_create_category_name_too_long(client):
+    response = client.post("/categories", json={"name": "A" * 121})
+
+    assert response.status_code == 400
+
+
+def test_create_category_whitespace_only_name(client):
+    response = client.post("/categories", json={"name": "   "})
+
+    assert response.status_code == 400
+
+
+def test_create_category_name_is_trimmed(client):
+    response = client.post("/categories", json={"name": " Electronics "})
+
+    assert response.status_code == 201
+    assert response.get_json()["category"]["name"] == "Electronics"
+
+
+def test_create_category_default_is_active_true(client):
+    response = client.post("/categories", json={"name": "Electronics"})
+
+    assert response.status_code == 201
+    assert response.get_json()["category"]["is_active"] is True
+
+
+def test_create_category_invalid_json_body(client):
+    response = client.post("/categories", json=["not", "an", "object"])
+
+    assert response.status_code == 400
 
 
 def test_create_category_missing_name(client):
@@ -92,6 +156,76 @@ def test_update_category_success(client, sample_category):
     body = response.get_json()
     assert body["is_active"] is False
     assert body["name"] == "Test Category"
+
+
+def test_update_category_name_success(client, sample_category):
+    response = client.put(
+        f"/categories/{sample_category.id}",
+        json={"name": "New Name"},
+    )
+
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["name"] == "New Name"
+    assert body["slug"] == "new-name"
+
+
+def test_update_category_custom_slug(client, sample_category):
+    response = client.put(
+        f"/categories/{sample_category.id}",
+        json={"slug": "custom-slug-here"},
+    )
+
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["slug"] == "custom-slug-here"
+    assert body["name"] == "Test Category"
+
+
+def test_update_category_empty_body_noop(client, sample_category):
+    original = {
+        "name": sample_category.name,
+        "slug": sample_category.slug,
+        "is_active": sample_category.is_active,
+    }
+
+    response = client.put(
+        f"/categories/{sample_category.id}",
+        json={},
+    )
+
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["name"] == original["name"]
+    assert body["slug"] == original["slug"]
+    assert body["is_active"] == original["is_active"]
+
+
+def test_update_category_empty_name_rejected(client, sample_category):
+    response = client.put(
+        f"/categories/{sample_category.id}",
+        json={"name": ""},
+    )
+
+    assert response.status_code == 400
+
+
+def test_update_category_name_too_long(client, sample_category):
+    response = client.put(
+        f"/categories/{sample_category.id}",
+        json={"name": "A" * 121},
+    )
+
+    assert response.status_code == 400
+
+
+def test_update_category_invalid_json_body(client, sample_category):
+    response = client.put(
+        f"/categories/{sample_category.id}",
+        json=["not", "an", "object"],
+    )
+
+    assert response.status_code == 400
 
 
 def test_update_category_not_found(client):

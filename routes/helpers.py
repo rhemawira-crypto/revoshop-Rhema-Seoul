@@ -13,6 +13,8 @@ def validate_category_payload(data, require_all=True):
         name = raw_name.strip() if isinstance(raw_name, str) else ""
         if not name:
             errors.append("name is required.")
+        elif len(name) > 120:
+            errors.append("name must be 120 characters or fewer.")
         else:
             values["name"] = name
 

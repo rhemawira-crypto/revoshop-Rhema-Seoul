@@ -29,7 +29,12 @@ class Product(db.Model):
     )
 
     category = db.relationship("Category", back_populates="products", lazy=True)
-    order_items = db.relationship("OrderItem", back_populates="product", lazy=True)
+    order_items = db.relationship(
+        "OrderItem",
+        back_populates="product",
+        lazy=True,
+        passive_deletes=True,
+    )
 
     def to_dict(self) -> dict:
         return {
