@@ -21,6 +21,7 @@ if str(project_root) not in sys.path:
 
 from app import app as flask_app, db  # noqa: E402
 from models import Category, Order, OrderItem, Product, User  # noqa: E402
+from routes.decorators import generate_token  # noqa: E402
 import pytest  # noqa: E402
 
 
@@ -69,6 +70,32 @@ def sample_user(app):
     db.session.add(user)
     db.session.commit()
     return user
+
+
+@pytest.fixture(scope="function")
+def sample_admin(app):
+    user = User(
+        username="testadmin",
+        email="admin@example.com",
+        name="Test Admin",
+        role="admin",
+    )
+    user.set_password("AdminPass123")
+    db.session.add(user)
+    db.session.commit()
+    return user
+
+
+@pytest.fixture(scope="function")
+def auth_headers(sample_user):
+    token = generate_token(sample_user)
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture(scope="function")
+def admin_headers(sample_admin):
+    token = generate_token(sample_admin)
+    return {"Authorization": f"Bearer {token}"}
 
 
 @pytest.fixture(scope="function")

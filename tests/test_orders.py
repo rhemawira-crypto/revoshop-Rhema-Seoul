@@ -5,22 +5,23 @@ from app import db
 from models import Category, Order, OrderItem, Product, User
 
 
-def _create_order(client, user_id, product_id, quantity=1):
+def _create_order(client, user_id, product_id, quantity=1, headers=None):
     return client.post("/orders", json={
         "user_id": str(user_id),
         "items": [{
             "product_id": str(product_id),
             "quantity": quantity,
         }],
-    })
+    }, headers=headers)
 
 
-def test_create_order_success(client, sample_user, sample_product):
+def test_create_order_success(client, sample_user, sample_product, auth_headers):
     response = _create_order(
         client,
         sample_user.id,
         sample_product.id,
         quantity=2,
+        headers=auth_headers,
     )
 
     assert response.status_code == 201
@@ -32,38 +33,41 @@ def test_create_order_success(client, sample_user, sample_product):
     assert product.stock == 8
 
 
-def test_create_order_user_not_found(client, sample_product):
+def test_create_order_user_not_found(client, sample_product, auth_headers):
     response = _create_order(
         client,
         uuid.uuid4(),
         sample_product.id,
+        headers=auth_headers,
     )
 
     assert response.status_code == 404
 
 
-def test_create_order_product_not_found(client, sample_user):
+def test_create_order_product_not_found(client, sample_user, auth_headers):
     response = _create_order(
         client,
         sample_user.id,
         uuid.uuid4(),
+        headers=auth_headers,
     )
 
     assert response.status_code == 404
 
 
-def test_create_order_insufficient_stock(client, sample_user, sample_product):
+def test_create_order_insufficient_stock(client, sample_user, sample_product, auth_headers):
     response = _create_order(
         client,
         sample_user.id,
         sample_product.id,
         quantity=11,
+        headers=auth_headers,
     )
 
     assert response.status_code == 409
 
 
-def test_create_order_category_inactive(client, sample_user):
+def test_create_order_category_inactive(client, sample_user, auth_headers):
     category = Category(
         name="Inactive Category",
         slug="inactive-category",
@@ -85,81 +89,82 @@ def test_create_order_category_inactive(client, sample_user):
         client,
         sample_user.id,
         product.id,
+        headers=auth_headers,
     )
 
     assert response.status_code == 409
 
 
-def test_create_order_duplicate_product_id_in_items(client, sample_user, sample_product):
+def test_create_order_duplicate_product_id_in_items(client, sample_user, sample_product, auth_headers):
     response = client.post("/orders", json={
         "user_id": str(sample_user.id),
         "items": [
             {"product_id": str(sample_product.id), "quantity": 1},
             {"product_id": str(sample_product.id), "quantity": 2},
         ],
-    })
+    }, headers=auth_headers)
 
     assert response.status_code == 400
 
 
-def test_create_order_quantity_not_integer(client, sample_user, sample_product):
+def test_create_order_quantity_not_integer(client, sample_user, sample_product, auth_headers):
     response = client.post("/orders", json={
         "user_id": str(sample_user.id),
         "items": [{
             "product_id": str(sample_product.id),
             "quantity": 1.5,
         }],
-    })
+    }, headers=auth_headers)
 
     assert response.status_code == 400
 
 
-def test_create_order_quantity_zero_or_negative(client, sample_user, sample_product):
+def test_create_order_quantity_zero_or_negative(client, sample_user, sample_product, auth_headers):
     response = client.post("/orders", json={
         "user_id": str(sample_user.id),
         "items": [{
             "product_id": str(sample_product.id),
             "quantity": 0,
         }],
-    })
+    }, headers=auth_headers)
 
     assert response.status_code == 400
 
 
-def test_create_order_empty_items_array(client, sample_user):
+def test_create_order_empty_items_array(client, sample_user, auth_headers):
     response = client.post("/orders", json={
         "user_id": str(sample_user.id),
         "items": [],
-    })
+    }, headers=auth_headers)
 
     assert response.status_code == 400
 
 
-def test_create_order_missing_user_id(client, sample_product):
+def test_create_order_missing_user_id(client, sample_product, auth_headers):
     response = client.post("/orders", json={
         "items": [{
             "product_id": str(sample_product.id),
             "quantity": 1,
         }],
-    })
+    }, headers=auth_headers)
 
     assert response.status_code == 400
 
 
-def test_get_orders_missing_user_id_param(client):
-    response = client.get("/orders")
+def test_get_orders_missing_user_id_param(client, auth_headers):
+    response = client.get("/orders", headers=auth_headers)
 
     assert response.status_code == 400
 
 
-def test_get_orders_invalid_user_id(client):
-    response = client.get("/orders?user_id=abc123")
+def test_get_orders_invalid_user_id(client, auth_headers):
+    response = client.get("/orders?user_id=abc123", headers=auth_headers)
 
     assert response.status_code == 400
 
 
-def test_get_orders_user_not_found(client):
-    response = client.get(f"/orders?user_id={uuid.uuid4()}")
+def test_get_orders_user_not_found(client, auth_headers):
+    response = client.get(f"/orders?user_id={uuid.uuid4()}", headers=auth_headers)
 
     assert response.status_code == 404
 
@@ -169,6 +174,7 @@ def test_get_orders_filtered_by_user(
     sample_user,
     sample_category,
     sample_product,
+    auth_headers,
 ):
     second_user = User(
         username="seconduser",
@@ -209,7 +215,7 @@ def test_get_orders_filtered_by_user(
     ])
     db.session.commit()
 
-    response = client.get(f"/orders?user_id={sample_user.id}")
+    response = client.get(f"/orders?user_id={sample_user.id}", headers=auth_headers)
 
     assert response.status_code == 200
     body = response.get_json()
@@ -217,17 +223,18 @@ def test_get_orders_filtered_by_user(
     assert body["orders"][0]["user_id"] == str(sample_user.id)
 
 
-def test_get_order_by_id_success(client, sample_user, sample_product):
+def test_get_order_by_id_success(client, sample_user, sample_product, auth_headers):
     create_response = _create_order(
         client,
         sample_user.id,
         sample_product.id,
         quantity=2,
+        headers=auth_headers,
     )
     assert create_response.status_code == 201
     order_id = create_response.get_json()["order"]["id"]
 
-    response = client.get(f"/orders/{order_id}")
+    response = client.get(f"/orders/{order_id}", headers=auth_headers)
 
     assert response.status_code == 200
     body = response.get_json()
@@ -238,44 +245,46 @@ def test_get_order_by_id_success(client, sample_user, sample_product):
     assert product["category_id"] == str(sample_product.category_id)
 
 
-def test_get_order_by_id_not_found(client):
-    response = client.get(f"/orders/{uuid.uuid4()}")
+def test_get_order_by_id_not_found(client, auth_headers):
+    response = client.get(f"/orders/{uuid.uuid4()}", headers=auth_headers)
 
     assert response.status_code == 404
 
 
-def test_get_order_by_id_invalid_uuid(client):
-    response = client.get("/orders/abc123")
+def test_get_order_by_id_invalid_uuid(client, auth_headers):
+    response = client.get("/orders/abc123", headers=auth_headers)
 
     assert response.status_code == 400
 
 
-def test_delete_order_success(client, sample_user, sample_product):
+def test_delete_order_success(client, sample_user, sample_product, auth_headers):
     create_response = _create_order(
         client,
         sample_user.id,
         sample_product.id,
+        headers=auth_headers,
     )
     assert create_response.status_code == 201
     order_id = create_response.get_json()["order"]["id"]
 
-    response = client.delete(f"/orders/{order_id}")
+    response = client.delete(f"/orders/{order_id}", headers=auth_headers)
 
     assert response.status_code == 200
     assert db.session.query(OrderItem).filter_by(order_id=uuid.UUID(order_id)).count() == 0
 
 
-def test_delete_order_not_found(client):
-    response = client.delete(f"/orders/{uuid.uuid4()}")
+def test_delete_order_not_found(client, auth_headers):
+    response = client.delete(f"/orders/{uuid.uuid4()}", headers=auth_headers)
 
     assert response.status_code == 404
 
 
-def test_update_order_status_success(client, sample_user, sample_product):
+def test_update_order_status_success(client, sample_user, sample_product, auth_headers):
     create_response = _create_order(
         client,
         sample_user.id,
         sample_product.id,
+        headers=auth_headers,
     )
     assert create_response.status_code == 201
     order_id = create_response.get_json()["order"]["id"]
@@ -283,17 +292,19 @@ def test_update_order_status_success(client, sample_user, sample_product):
     response = client.put(
         f"/orders/{order_id}",
         json={"status": "shipped"},
+        headers=auth_headers,
     )
 
     assert response.status_code == 200
     assert response.get_json()["status"] == "shipped"
 
 
-def test_update_order_invalid_status_value(client, sample_user, sample_product):
+def test_update_order_invalid_status_value(client, sample_user, sample_product, auth_headers):
     create_response = _create_order(
         client,
         sample_user.id,
         sample_product.id,
+        headers=auth_headers,
     )
     assert create_response.status_code == 201
     order_id = create_response.get_json()["order"]["id"]
@@ -301,16 +312,18 @@ def test_update_order_invalid_status_value(client, sample_user, sample_product):
     response = client.put(
         f"/orders/{order_id}",
         json={"status": "lunas"},
+        headers=auth_headers,
     )
 
     assert response.status_code == 422
 
 
-def test_update_order_missing_status_field(client, sample_user, sample_product):
+def test_update_order_missing_status_field(client, sample_user, sample_product, auth_headers):
     create_response = _create_order(
         client,
         sample_user.id,
         sample_product.id,
+        headers=auth_headers,
     )
     assert create_response.status_code == 201
     order_id = create_response.get_json()["order"]["id"]
@@ -318,15 +331,17 @@ def test_update_order_missing_status_field(client, sample_user, sample_product):
     response = client.put(
         f"/orders/{order_id}",
         json={},
+        headers=auth_headers,
     )
 
     assert response.status_code == 400
 
 
-def test_update_order_not_found(client):
+def test_update_order_not_found(client, auth_headers):
     response = client.put(
         f"/orders/{uuid.uuid4()}",
         json={"status": "shipped"},
+        headers=auth_headers,
     )
 
     assert response.status_code == 404

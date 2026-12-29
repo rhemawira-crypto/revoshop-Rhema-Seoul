@@ -2,6 +2,7 @@ import uuid
 
 from app import db
 from models import User
+from routes.decorators import generate_token
 
 
 def test_register_success(client):
@@ -90,26 +91,34 @@ def test_register_invalid_json_body(client):
     assert response.status_code == 400
 
 
-def test_get_users_empty(client):
-    response = client.get("/users")
-
-    assert response.status_code == 200
-    body = response.get_json()
-    assert body["count"] == 0
-    assert body["users"] == []
-
-
-def test_get_users_returns_created(client, sample_user):
-    response = client.get("/users")
+def test_get_users_empty(client, admin_headers):
+    response = client.get("/users", headers=admin_headers)
 
     assert response.status_code == 200
     body = response.get_json()
     assert body["count"] == 1
-    assert body["users"][0]["orders_count"] == 0
+    assert len(body["users"]) == 1
+    assert body["users"][0]["role"] == "admin"
 
 
-def test_get_user_by_id_success(client, sample_user):
-    response = client.get(f"/users/{sample_user.id}")
+def test_get_users_returns_created(client, sample_user, admin_headers):
+    response = client.get("/users", headers=admin_headers)
+
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["count"] == 2
+    assert len(body["users"]) == 2
+    assert all(user["orders_count"] == 0 for user in body["users"])
+
+
+def test_get_users_forbidden_for_customer(client, auth_headers):
+    response = client.get("/users", headers=auth_headers)
+
+    assert response.status_code == 403
+
+
+def test_get_user_by_id_success(client, sample_user, auth_headers):
+    response = client.get(f"/users/{sample_user.id}", headers=auth_headers)
 
     assert response.status_code == 200
     body = response.get_json()
@@ -120,16 +129,49 @@ def test_get_user_by_id_success(client, sample_user):
     assert body["user"]["role"] == "customer"
 
 
-def test_get_user_by_id_not_found(client):
-    response = client.get(f"/users/{uuid.uuid4()}")
+def test_get_user_by_id_not_found(client, auth_headers):
+    response = client.get(f"/users/{uuid.uuid4()}", headers=auth_headers)
 
     assert response.status_code == 404
 
 
-def test_get_user_by_id_invalid_uuid(client):
-    response = client.get("/users/abc123")
+def test_get_user_by_id_invalid_uuid(client, auth_headers):
+    response = client.get("/users/abc123", headers=auth_headers)
 
     assert response.status_code == 400
+
+
+def test_get_user_by_id_forbidden_for_other_customer(
+    client,
+    sample_user,
+):
+    other_user = User(
+        username="otheruser",
+        email="other@example.com",
+        name="Other User",
+        role="customer",
+    )
+    other_user.set_password("Password123")
+    db.session.add(other_user)
+    db.session.commit()
+
+    token = generate_token(other_user)
+    headers = {"Authorization": f"Bearer {token}"}
+
+    response = client.get(f"/users/{sample_user.id}", headers=headers)
+
+    assert response.status_code == 403
+
+
+def test_get_user_by_id_admin_can_access_any(
+    client,
+    sample_user,
+    admin_headers,
+):
+    response = client.get(f"/users/{sample_user.id}", headers=admin_headers)
+
+    assert response.status_code == 200
+    assert response.get_json()["user"]["id"] == str(sample_user.id)
 
 
 def test_login_success(client, sample_user):

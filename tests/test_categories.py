@@ -4,8 +4,8 @@ from app import db
 from models import Category, Product
 
 
-def test_get_categories_empty(client):
-    response = client.get("/categories")
+def test_get_categories_empty(client, auth_headers):
+    response = client.get("/categories", headers=auth_headers)
 
     assert response.status_code == 200
     body = response.get_json()
@@ -13,14 +13,14 @@ def test_get_categories_empty(client):
     assert body["categories"] == []
 
 
-def test_get_categories_returns_created(client):
+def test_get_categories_returns_created(client, auth_headers):
     db.session.add_all([
         Category(name="Books", slug="books", is_active=True),
         Category(name="Electronics", slug="electronics", is_active=True),
     ])
     db.session.commit()
 
-    response = client.get("/categories")
+    response = client.get("/categories", headers=auth_headers)
 
     assert response.status_code == 200
     body = response.get_json()
@@ -28,8 +28,8 @@ def test_get_categories_returns_created(client):
     assert len(body["categories"]) == 2
 
 
-def test_get_category_by_id_success(client, sample_category):
-    response = client.get(f"/categories/{sample_category.id}")
+def test_get_category_by_id_success(client, sample_category, auth_headers):
+    response = client.get(f"/categories/{sample_category.id}", headers=auth_headers)
 
     assert response.status_code == 200
     body = response.get_json()
@@ -37,7 +37,7 @@ def test_get_category_by_id_success(client, sample_category):
     assert body["products"] == []
 
 
-def test_get_category_by_id_with_products(client, sample_category):
+def test_get_category_by_id_with_products(client, sample_category, auth_headers):
     products = [
         Product(
             category_id=sample_category.id,
@@ -55,7 +55,7 @@ def test_get_category_by_id_with_products(client, sample_category):
     db.session.add_all(products)
     db.session.commit()
 
-    response = client.get(f"/categories/{sample_category.id}")
+    response = client.get(f"/categories/{sample_category.id}", headers=auth_headers)
 
     assert response.status_code == 200
     body = response.get_json()
@@ -69,20 +69,20 @@ def test_get_category_by_id_with_products(client, sample_category):
     assert "price" in products_by_name["Product Two"]
 
 
-def test_get_category_by_id_not_found(client):
-    response = client.get(f"/categories/{uuid.uuid4()}")
+def test_get_category_by_id_not_found(client, auth_headers):
+    response = client.get(f"/categories/{uuid.uuid4()}", headers=auth_headers)
 
     assert response.status_code == 404
 
 
-def test_get_category_by_id_invalid_uuid(client):
-    response = client.get("/categories/abc123")
+def test_get_category_by_id_invalid_uuid(client, auth_headers):
+    response = client.get("/categories/abc123", headers=auth_headers)
 
     assert response.status_code == 400
 
 
-def test_create_category_success(client):
-    response = client.post("/categories", json={"name": "Electronics"})
+def test_create_category_success(client, auth_headers):
+    response = client.post("/categories", json={"name": "Electronics"}, headers=auth_headers)
 
     assert response.status_code == 201
     body = response.get_json()
@@ -90,66 +90,68 @@ def test_create_category_success(client):
     assert body["category"]["slug"] == "electronics"
 
 
-def test_create_category_name_too_long(client):
-    response = client.post("/categories", json={"name": "A" * 121})
+def test_create_category_name_too_long(client, auth_headers):
+    response = client.post("/categories", json={"name": "A" * 121}, headers=auth_headers)
 
     assert response.status_code == 400
 
 
-def test_create_category_whitespace_only_name(client):
-    response = client.post("/categories", json={"name": "   "})
+def test_create_category_whitespace_only_name(client, auth_headers):
+    response = client.post("/categories", json={"name": "   "}, headers=auth_headers)
 
     assert response.status_code == 400
 
 
-def test_create_category_name_is_trimmed(client):
-    response = client.post("/categories", json={"name": " Electronics "})
+def test_create_category_name_is_trimmed(client, auth_headers):
+    response = client.post("/categories", json={"name": " Electronics "}, headers=auth_headers)
 
     assert response.status_code == 201
     assert response.get_json()["category"]["name"] == "Electronics"
 
 
-def test_create_category_default_is_active_true(client):
-    response = client.post("/categories", json={"name": "Electronics"})
+def test_create_category_default_is_active_true(client, auth_headers):
+    response = client.post("/categories", json={"name": "Electronics"}, headers=auth_headers)
 
     assert response.status_code == 201
     assert response.get_json()["category"]["is_active"] is True
 
 
-def test_create_category_invalid_json_body(client):
-    response = client.post("/categories", json=["not", "an", "object"])
+def test_create_category_invalid_json_body(client, auth_headers):
+    response = client.post("/categories", json=["not", "an", "object"], headers=auth_headers)
 
     assert response.status_code == 400
 
 
-def test_create_category_missing_name(client):
-    response = client.post("/categories", json={})
+def test_create_category_missing_name(client, auth_headers):
+    response = client.post("/categories", json={}, headers=auth_headers)
 
     assert response.status_code == 400
 
 
-def test_create_category_duplicate_name(client):
+def test_create_category_duplicate_name(client, auth_headers):
     db.session.add(Category(name="Books", slug="books", is_active=True))
     db.session.commit()
 
-    response = client.post("/categories", json={"name": "Books"})
+    response = client.post("/categories", json={"name": "Books"}, headers=auth_headers)
 
     assert response.status_code == 409
 
 
-def test_create_category_invalid_is_active_type(client):
+def test_create_category_invalid_is_active_type(client, auth_headers):
     response = client.post(
         "/categories",
         json={"name": "X", "is_active": "yes"},
+        headers=auth_headers,
     )
 
     assert response.status_code == 400
 
 
-def test_update_category_success(client, sample_category):
+def test_update_category_success(client, sample_category, auth_headers):
     response = client.put(
         f"/categories/{sample_category.id}",
         json={"is_active": False},
+        headers=auth_headers,
     )
 
     assert response.status_code == 200
@@ -158,10 +160,11 @@ def test_update_category_success(client, sample_category):
     assert body["name"] == "Test Category"
 
 
-def test_update_category_name_success(client, sample_category):
+def test_update_category_name_success(client, sample_category, auth_headers):
     response = client.put(
         f"/categories/{sample_category.id}",
         json={"name": "New Name"},
+        headers=auth_headers,
     )
 
     assert response.status_code == 200
@@ -170,10 +173,11 @@ def test_update_category_name_success(client, sample_category):
     assert body["slug"] == "new-name"
 
 
-def test_update_category_custom_slug(client, sample_category):
+def test_update_category_custom_slug(client, sample_category, auth_headers):
     response = client.put(
         f"/categories/{sample_category.id}",
         json={"slug": "custom-slug-here"},
+        headers=auth_headers,
     )
 
     assert response.status_code == 200
@@ -182,7 +186,7 @@ def test_update_category_custom_slug(client, sample_category):
     assert body["name"] == "Test Category"
 
 
-def test_update_category_empty_body_noop(client, sample_category):
+def test_update_category_empty_body_noop(client, sample_category, auth_headers):
     original = {
         "name": sample_category.name,
         "slug": sample_category.slug,
@@ -192,6 +196,7 @@ def test_update_category_empty_body_noop(client, sample_category):
     response = client.put(
         f"/categories/{sample_category.id}",
         json={},
+        headers=auth_headers,
     )
 
     assert response.status_code == 200
@@ -201,43 +206,47 @@ def test_update_category_empty_body_noop(client, sample_category):
     assert body["is_active"] == original["is_active"]
 
 
-def test_update_category_empty_name_rejected(client, sample_category):
+def test_update_category_empty_name_rejected(client, sample_category, auth_headers):
     response = client.put(
         f"/categories/{sample_category.id}",
         json={"name": ""},
+        headers=auth_headers,
     )
 
     assert response.status_code == 400
 
 
-def test_update_category_name_too_long(client, sample_category):
+def test_update_category_name_too_long(client, sample_category, auth_headers):
     response = client.put(
         f"/categories/{sample_category.id}",
         json={"name": "A" * 121},
+        headers=auth_headers,
     )
 
     assert response.status_code == 400
 
 
-def test_update_category_invalid_json_body(client, sample_category):
+def test_update_category_invalid_json_body(client, sample_category, auth_headers):
     response = client.put(
         f"/categories/{sample_category.id}",
         json=["not", "an", "object"],
+        headers=auth_headers,
     )
 
     assert response.status_code == 400
 
 
-def test_update_category_not_found(client):
+def test_update_category_not_found(client, auth_headers):
     response = client.put(
         f"/categories/{uuid.uuid4()}",
         json={"is_active": False},
+        headers=auth_headers,
     )
 
     assert response.status_code == 404
 
 
-def test_update_category_duplicate_name_conflict(client):
+def test_update_category_duplicate_name_conflict(client, auth_headers):
     category_a = Category(name="A", slug="a", is_active=True)
     category_b = Category(name="B", slug="b", is_active=True)
     db.session.add_all([category_a, category_b])
@@ -246,34 +255,36 @@ def test_update_category_duplicate_name_conflict(client):
     response = client.put(
         f"/categories/{category_b.id}",
         json={"name": "A"},
+        headers=auth_headers,
     )
 
     assert response.status_code == 409
 
 
-def test_update_category_invalid_is_active_type(client, sample_category):
+def test_update_category_invalid_is_active_type(client, sample_category, auth_headers):
     response = client.put(
         f"/categories/{sample_category.id}",
         json={"is_active": "false"},
+        headers=auth_headers,
     )
 
     assert response.status_code == 400
 
 
-def test_delete_category_success(client, sample_category):
-    response = client.delete(f"/categories/{sample_category.id}")
+def test_delete_category_success(client, sample_category, auth_headers):
+    response = client.delete(f"/categories/{sample_category.id}", headers=auth_headers)
 
     assert response.status_code == 200
     assert response.get_json()["message"] == "Category deleted successfully."
 
 
-def test_delete_category_not_found(client):
-    response = client.delete(f"/categories/{uuid.uuid4()}")
+def test_delete_category_not_found(client, auth_headers):
+    response = client.delete(f"/categories/{uuid.uuid4()}", headers=auth_headers)
 
     assert response.status_code == 404
 
 
-def test_delete_category_blocked_by_products(client):
+def test_delete_category_blocked_by_products(client, auth_headers):
     category = Category(name="Products Category", slug="products-category", is_active=True)
     db.session.add(category)
     db.session.commit()
@@ -286,7 +297,7 @@ def test_delete_category_blocked_by_products(client):
     db.session.add(product)
     db.session.commit()
 
-    response = client.delete(f"/categories/{category.id}")
+    response = client.delete(f"/categories/{category.id}", headers=auth_headers)
 
     assert response.status_code == 400
     assert "1 product(s)" in response.get_json()["error"]
