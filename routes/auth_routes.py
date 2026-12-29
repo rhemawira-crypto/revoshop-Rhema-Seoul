@@ -1,12 +1,13 @@
 from flask import Blueprint, jsonify
 
 from models import User
+from routes.decorators import generate_token
 from routes.helpers import get_json_dict, json_error_response
 
-session_bp = Blueprint("sessions", __name__, url_prefix="/auth")
+auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
 
 
-@session_bp.route("/login", methods=["POST"])
+@auth_bp.route("/login", methods=["POST"])
 def login():
     data = get_json_dict()
     if data is None:
@@ -29,4 +30,9 @@ def login():
     if user is None or not user.check_password(password):
         return jsonify({"error": "Email or password is incorrect."}), 401
 
-    return jsonify({"message": "Login successful.", "user": user.to_dict()}), 200
+    token = generate_token(user)
+    return jsonify({
+        "message": "Login successful.",
+        "token": token,
+        "user": user.to_dict(),
+    }), 200
