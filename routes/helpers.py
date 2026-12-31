@@ -175,4 +175,5 @@ def get_json_dict():
 
 def make_slug(name: str) -> str:
     cleaned = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
-    return cleaned or "category"
+    cleaned = cleaned or "category"
+    return cleaned[:120].rstrip("-")
