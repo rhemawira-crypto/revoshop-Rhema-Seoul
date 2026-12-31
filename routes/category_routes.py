@@ -2,7 +2,7 @@ from flask import Blueprint, jsonify
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from app import app, db
 from models import Category, Product
-from routes.decorators import token_required
+from routes.decorators import token_required, role_required
 from routes.helpers import (
     get_json_dict,
     json_error_response,
@@ -46,6 +46,7 @@ def get_category_by_id(category_id):
 
 @category_bp.route("", methods=["POST"])
 @token_required
+@role_required("admin")
 def create_category():
     data = get_json_dict()
     if data is None:
@@ -88,6 +89,7 @@ def create_category():
 
 @category_bp.route("/<category_id>", methods=["PUT"])
 @token_required
+@role_required("admin")
 def update_category(category_id):
     cid = parse_uuid(category_id)
     if cid is None:
@@ -142,6 +144,7 @@ def update_category(category_id):
 
 @category_bp.route("/<category_id>", methods=["DELETE"])
 @token_required
+@role_required("admin")
 def delete_category(category_id):
     cid = parse_uuid(category_id)
     if cid is None:

@@ -1,5 +1,6 @@
 import os
 import uuid
+import datetime
 import jwt
 from functools import wraps
 from flask import request, jsonify, g
@@ -9,7 +10,6 @@ from models import User
 
 def generate_token(user):
     """Generate JWT token untuk user yang sudah login. Payload: sub (str user.id), iat, exp (iat + 3 jam)."""
-    import datetime
     now = datetime.datetime.now(datetime.timezone.utc)
     payload = {
         "sub": str(user.id),
@@ -27,6 +27,7 @@ def decode_token(token):
             token,
             app.config["SECRET_KEY"],
             algorithms=["HS256"],
+            options={"require": ["exp", "iat", "sub"]},
         )
         return payload, None
     except jwt.ExpiredSignatureError:
@@ -44,8 +45,8 @@ def token_required(f):
         if authorization is None:
             return jsonify({"error": "Authorization header is missing."}), 401
 
-        parts = authorization.split(" ")
-        if len(parts) != 2 or parts[0] != "Bearer" or not parts[1]:
+        parts = authorization.strip().split()
+        if len(parts) != 2 or parts[0].lower() != "bearer" or not parts[1]:
             return jsonify({
                 "error": "Authorization header must be in the format: Bearer <token>."
             }), 401
@@ -88,7 +89,12 @@ def role_required(*allowed_roles):
     def decorator(f):
         @wraps(f)
         def wrapper(*args, **kwargs):
-            if g.current_user.role not in allowed_roles:
+            user = getattr(g, "current_user", None)
+            if user is None:
+                return jsonify({
+                    "error": "Authentication is required."
+                }), 401
+            if user.role not in allowed_roles:
                 return jsonify({
                     "error": "You do not have permission to access this resource."
                 }), 403

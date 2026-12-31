@@ -1,5 +1,5 @@
 from decimal import Decimal
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify, request, g
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from app import app, db
 from models import User, Product, Order, OrderItem
@@ -10,26 +10,42 @@ order_bp = Blueprint("orders", __name__, url_prefix="/orders")
 ORDER_STATUSES = ("pending", "processing", "shipped", "delivered", "cancelled")
 
 
+def _can_access_order(order):
+    return g.current_user.role == "admin" or order.user_id == g.current_user.id
+
+
 @order_bp.route("", methods=["GET"])
 @token_required
 def get_orders():
     user_id = request.args.get("user_id")
-    if user_id is None:
-        return jsonify({"error": "user_id query parameter is required."}), 400
+    if g.current_user.role == "admin":
+        uid = None
+        if user_id is not None:
+            uid = parse_uuid(user_id)
+            if uid is None:
+                return jsonify({"error": "user_id must be a valid UUID."}), 400
+            if db.session.get(User, uid) is None:
+                return jsonify({"error": "The specified user was not found."}), 404
 
-    uid = parse_uuid(user_id)
-    if uid is None:
-        return jsonify({"error": "user_id must be a valid UUID."}), 400
-
-    user = db.session.get(User, uid)
-    if user is None:
-        return jsonify({"error": "The specified user was not found."}), 404
-
-    orders = (
-        Order.query.filter_by(user_id=uid)
-        .order_by(Order.order_date.desc())
-        .all()
-    )
+        query = Order.query
+        if uid is not None:
+            query = query.filter_by(user_id=uid)
+        orders = query.order_by(Order.order_date.desc()).all()
+    else:
+        uid = g.current_user.id
+        if user_id is not None:
+            requested_uid = parse_uuid(user_id)
+            if requested_uid is None:
+                return jsonify({"error": "user_id must be a valid UUID."}), 400
+            if requested_uid != g.current_user.id:
+                return jsonify({
+                    "error": "You do not have permission to access this resource."
+                }), 403
+        orders = (
+            Order.query.filter_by(user_id=uid)
+            .order_by(Order.order_date.desc())
+            .all()
+        )
     results = []
     for o in orders:
         order_dict = o.to_dict()
@@ -63,6 +79,10 @@ def get_order_by_id(order_id):
     order = db.session.get(Order, oid)
     if order is None:
         return jsonify({"error": "The requested order was not found."}), 404
+    if not _can_access_order(order):
+        return jsonify({
+            "error": "You do not have permission to access this resource."
+        }), 403
 
     payload = order.to_dict()
     payload["user"] = (
@@ -95,12 +115,20 @@ def create_order():
     if data is None:
         return json_error_response(["request body must be a JSON object."])
 
-    uid = parse_uuid(data.get("user_id"))
     items_payload = data.get("items")
 
     errors = []
-    if uid is None:
-        errors.append("user_id is required and must be a valid UUID.")
+    if "user_id" in data:
+        uid = parse_uuid(data.get("user_id"))
+        if uid is None:
+            errors.append("user_id is required and must be a valid UUID.")
+        elif g.current_user.role != "admin" and uid != g.current_user.id:
+            return jsonify({
+                "error": "You can only create orders for your own account."
+            }), 403
+    else:
+        uid = g.current_user.id
+
     if not isinstance(items_payload, list) or len(items_payload) == 0:
         errors.append("items must be a non-empty array.")
 
@@ -222,6 +250,10 @@ def delete_order(order_id):
     order = db.session.get(Order, oid)
     if order is None:
         return jsonify({"error": "The requested order was not found."}), 404
+    if not _can_access_order(order):
+        return jsonify({
+            "error": "You do not have permission to access this resource."
+        }), 403
 
     try:
         db.session.delete(order)
@@ -248,6 +280,10 @@ def update_order(order_id):
     order = db.session.get(Order, oid)
     if order is None:
         return jsonify({"error": "The requested order was not found."}), 404
+    if not _can_access_order(order):
+        return jsonify({
+            "error": "You do not have permission to access this resource."
+        }), 403
 
     data = get_json_dict()
     if data is None or "status" not in data:

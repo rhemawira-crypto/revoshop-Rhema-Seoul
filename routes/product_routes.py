@@ -41,6 +41,7 @@ def get_product_by_id(product_id):
 
 @product_bp.route("", methods=["POST"])
 @token_required
+@role_required("admin")
 def create_product():
     data = get_json_dict()
     if data is None:
@@ -88,6 +89,7 @@ def create_product():
 
 @product_bp.route("/<product_id>", methods=["PUT"])
 @token_required
+@role_required("admin")
 def update_product(product_id):
     pid = parse_uuid(product_id)
     if pid is None:

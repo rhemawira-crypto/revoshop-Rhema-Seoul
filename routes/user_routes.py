@@ -87,14 +87,14 @@ def get_user_by_id(user_id):
     if uid is None:
         return jsonify({"error": "user_id must be a valid UUID."}), 400
 
-    user = db.session.get(User, uid)
-    if user is None:
-        return jsonify({"error": "User was not found."}), 404
-
     if g.current_user.role != "admin" and g.current_user.id != uid:
         return jsonify({
             "error": "You do not have permission to access this resource."
         }), 403
+
+    user = db.session.get(User, uid)
+    if user is None:
+        return jsonify({"error": "User was not found."}), 404
 
     user_dict = user.to_dict()
     user_dict["orders_count"] = len(user.orders) if user.orders is not None else 0
