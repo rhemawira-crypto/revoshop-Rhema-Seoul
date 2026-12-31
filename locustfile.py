@@ -6,6 +6,7 @@ import random
 import uuid
 
 from locust import HttpUser, between, task
+from locust.exception import StopUser
 
 logger = logging.getLogger(__name__)
 
@@ -15,6 +16,7 @@ class RevoShopUser(HttpUser):
 
     def on_start(self):
         self.user_id = None
+        self.token = None
         unique_id = uuid.uuid4().hex[:8]
         payload = {
             "username": f"locust_{unique_id}",
@@ -35,7 +37,7 @@ class RevoShopUser(HttpUser):
                 )
                 response.failure(message)
                 logger.error(message)
-                return
+                raise StopUser()
 
             try:
                 body = response.json()
@@ -47,9 +49,45 @@ class RevoShopUser(HttpUser):
                 message = "User registration returned no valid user ID."
                 response.failure(message)
                 logger.error(message)
-                return
+                raise StopUser()
 
             self.user_id = user["id"]
+            response.success()
+
+        login_payload = {
+            "email": payload["email"],
+            "password": payload["password"],
+        }
+        with self.client.post(
+            "/auth/login",
+            json=login_payload,
+            catch_response=True,
+        ) as response:
+            if response.status_code != 200:
+                message = (
+                    "User login failed with "
+                    f"HTTP {response.status_code}."
+                )
+                response.failure(message)
+                logger.error(message)
+                raise StopUser()
+
+            try:
+                body = response.json()
+            except ValueError:
+                body = None
+
+            token = body.get("token") if isinstance(body, dict) else None
+            if not isinstance(token, str) or not token:
+                message = "User login returned no valid token."
+                response.failure(message)
+                logger.error(message)
+                raise StopUser()
+
+            self.token = token
+            self.client.headers.update({
+                "Authorization": f"Bearer {token}"
+            })
             response.success()
 
     @task
@@ -98,9 +136,8 @@ class RevoShopUser(HttpUser):
                 logger.error(message)
 
         order_id = None
-        if self.user_id is not None:
+        if self.token is not None:
             payload = {
-                "user_id": self.user_id,
                 "items": [{"product_id": product_id, "quantity": 1}],
             }
             with self.client.post(
