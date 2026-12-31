@@ -44,13 +44,13 @@ def test_get_product_by_id_invalid_uuid(client, auth_headers):
     assert response.status_code == 400
 
 
-def test_create_product_success(client, sample_category, auth_headers):
+def test_create_product_success(client, sample_category, admin_headers):
     response = client.post("/products", json={
         "name": "New Product",
         "category_id": str(sample_category.id),
         "price": 15000,
         "stock": 5,
-    }, headers=auth_headers)
+    }, headers=admin_headers)
 
     assert response.status_code == 201
     body = response.get_json()
@@ -58,39 +58,39 @@ def test_create_product_success(client, sample_category, auth_headers):
     assert body["product"]["category"]["id"] == str(sample_category.id)
 
 
-def test_create_product_missing_name(client, sample_category, auth_headers):
+def test_create_product_missing_name(client, sample_category, admin_headers):
     response = client.post("/products", json={
         "category_id": str(sample_category.id),
         "price": 15000,
         "stock": 5,
-    }, headers=auth_headers)
+    }, headers=admin_headers)
 
     assert response.status_code == 400
 
 
-def test_create_product_name_too_long(client, sample_category, auth_headers):
+def test_create_product_name_too_long(client, sample_category, admin_headers):
     response = client.post("/products", json={
         "name": "A" * 121,
         "category_id": str(sample_category.id),
         "price": 15000,
         "stock": 5,
-    }, headers=auth_headers)
+    }, headers=admin_headers)
 
     assert response.status_code == 400
 
 
-def test_create_product_category_not_found(client, auth_headers):
+def test_create_product_category_not_found(client, admin_headers):
     response = client.post("/products", json={
         "name": "New Product",
         "category_id": str(uuid.uuid4()),
         "price": 15000,
         "stock": 5,
-    }, headers=auth_headers)
+    }, headers=admin_headers)
 
     assert response.status_code == 404
 
 
-def test_create_product_category_inactive(client, auth_headers):
+def test_create_product_category_inactive(client, admin_headers):
     category = Category(name="Inactive Category", is_active=False)
     db.session.add(category)
     db.session.commit()
@@ -100,63 +100,63 @@ def test_create_product_category_inactive(client, auth_headers):
         "category_id": str(category.id),
         "price": 15000,
         "stock": 5,
-    }, headers=auth_headers)
+    }, headers=admin_headers)
 
     assert response.status_code == 400
 
 
-def test_create_product_price_negative(client, sample_category, auth_headers):
+def test_create_product_price_negative(client, sample_category, admin_headers):
     response = client.post("/products", json={
         "name": "New Product",
         "category_id": str(sample_category.id),
         "price": -10,
         "stock": 5,
-    }, headers=auth_headers)
+    }, headers=admin_headers)
 
     assert response.status_code == 400
 
 
-def test_create_product_price_not_finite(client, sample_category, auth_headers):
+def test_create_product_price_not_finite(client, sample_category, admin_headers):
     response = client.post("/products", json={
         "name": "New Product",
         "category_id": str(sample_category.id),
         "price": "NaN",
         "stock": 5,
-    }, headers=auth_headers)
+    }, headers=admin_headers)
 
     assert response.status_code == 400
 
 
-def test_create_product_stock_negative(client, sample_category, auth_headers):
+def test_create_product_stock_negative(client, sample_category, admin_headers):
     response = client.post("/products", json={
         "name": "New Product",
         "category_id": str(sample_category.id),
         "price": 15000,
         "stock": -5,
-    }, headers=auth_headers)
+    }, headers=admin_headers)
 
     assert response.status_code == 400
 
 
-def test_create_product_duplicate_name(client, sample_product, sample_category, auth_headers):
+def test_create_product_duplicate_name(client, sample_product, sample_category, admin_headers):
     response = client.post("/products", json={
         "name": sample_product.name,
         "category_id": str(sample_category.id),
         "price": 15000,
         "stock": 5,
-    }, headers=auth_headers)
+    }, headers=admin_headers)
 
     assert response.status_code == 409
 
 
-def test_update_product_partial_success(client, sample_product, auth_headers):
+def test_update_product_partial_success(client, sample_product, admin_headers):
     original_name = sample_product.name
     original_price = sample_product.price
 
     response = client.put(
         f"/products/{sample_product.id}",
         json={"stock": 99},
-        headers=auth_headers,
+        headers=admin_headers,
     )
 
     assert response.status_code == 200
@@ -166,17 +166,17 @@ def test_update_product_partial_success(client, sample_product, auth_headers):
     assert Decimal(str(body["price"])) == original_price
 
 
-def test_update_product_not_found(client, auth_headers):
+def test_update_product_not_found(client, admin_headers):
     response = client.put(
         f"/products/{uuid.uuid4()}",
         json={"stock": 99},
-        headers=auth_headers,
+        headers=admin_headers,
     )
 
     assert response.status_code == 404
 
 
-def test_update_product_category_inactive(client, sample_product, auth_headers):
+def test_update_product_category_inactive(client, sample_product, admin_headers):
     category = Category(name="Inactive Category", is_active=False)
     db.session.add(category)
     db.session.commit()
@@ -184,13 +184,13 @@ def test_update_product_category_inactive(client, sample_product, auth_headers):
     response = client.put(
         f"/products/{sample_product.id}",
         json={"category_id": str(category.id)},
-        headers=auth_headers,
+        headers=admin_headers,
     )
 
     assert response.status_code == 400
 
 
-def test_update_product_duplicate_name_conflict(client, sample_category, auth_headers):
+def test_update_product_duplicate_name_conflict(client, sample_category, admin_headers):
     product_a = Product(
         name="A",
         category_id=sample_category.id,
@@ -209,7 +209,7 @@ def test_update_product_duplicate_name_conflict(client, sample_category, auth_he
     response = client.put(
         f"/products/{product_b.id}",
         json={"name": "A"},
-        headers=auth_headers,
+        headers=admin_headers,
     )
 
     assert response.status_code == 409
@@ -256,11 +256,11 @@ def test_delete_product_blocked_by_active_order(client, sample_product, admin_he
 
     response = client.delete(f"/products/{sample_product.id}", headers=admin_headers)
 
-    assert response.status_code == 400
-    assert "active order" in response.get_json()["error"]
+    assert response.status_code == 409
+    assert "referenced by" in response.get_json()["error"]
 
 
-def test_delete_product_delivered_order_uses_database_restrict(client, sample_product, admin_headers):
+def test_delete_product_blocked_by_delivered_order(client, sample_product, admin_headers):
     user = User(
         username="delivereduser",
         name="Delivered User",
@@ -290,6 +290,7 @@ def test_delete_product_delivered_order_uses_database_restrict(client, sample_pr
     response = client.delete(f"/products/{sample_product.id}", headers=admin_headers)
 
     assert response.status_code == 409
+    assert "referenced by" in response.get_json()["error"]
 
 
 def test_delete_product_forbidden_for_customer(client, sample_product, auth_headers):

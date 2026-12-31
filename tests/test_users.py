@@ -129,8 +129,8 @@ def test_get_user_by_id_success(client, sample_user, auth_headers):
     assert body["user"]["role"] == "customer"
 
 
-def test_get_user_by_id_not_found(client, auth_headers):
-    response = client.get(f"/users/{uuid.uuid4()}", headers=auth_headers)
+def test_get_user_by_id_not_found(client, admin_headers):
+    response = client.get(f"/users/{uuid.uuid4()}", headers=admin_headers)
 
     assert response.status_code == 404
 
