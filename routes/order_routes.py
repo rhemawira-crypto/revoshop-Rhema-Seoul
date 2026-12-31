@@ -8,10 +8,69 @@ from routes.helpers import get_json_dict, json_error_response, parse_uuid
 
 order_bp = Blueprint("orders", __name__, url_prefix="/orders")
 ORDER_STATUSES = ("pending", "processing", "shipped", "delivered", "cancelled")
+STOCK_COMMITTED_STATUSES = ("processing", "shipped", "delivered")
+ALLOWED_TRANSITIONS = {
+    "pending": {"processing", "cancelled"},
+    "processing": {"shipped", "cancelled"},
+    "shipped": {"delivered"},
+    "delivered": set(),
+    "cancelled": set(),
+}
 
 
 def _can_access_order(order):
     return g.current_user.role == "admin" or order.user_id == g.current_user.id
+
+
+def _deduct_stock(order):
+    product_ids = sorted(item.product_id for item in order.items)
+    products = db.session.execute(
+        db.select(Product).where(Product.id.in_(product_ids))
+        .order_by(Product.id).with_for_update()
+        .execution_options(populate_existing=True)
+    ).scalars().all()
+    products_by_id = {product.id: product for product in products}
+
+    errors = []
+    for item in order.items:
+        product = products_by_id.get(item.product_id)
+        if product is None:
+            errors.append(
+                f"Insufficient stock for product '{item.product_id}': "
+                f"required {item.quantity}, available 0."
+            )
+        elif product.stock is None:
+            errors.append(
+                f"Insufficient stock for product '{product.name}': "
+                f"required {item.quantity}, available 0."
+            )
+        elif product.stock < item.quantity:
+            errors.append(
+                f"Insufficient stock for product '{product.name}': "
+                f"required {item.quantity}, available {product.stock}."
+            )
+
+    if errors:
+        return errors
+
+    for item in order.items:
+        products_by_id[item.product_id].stock -= item.quantity
+    return []
+
+
+def _restore_stock(order):
+    product_ids = sorted(item.product_id for item in order.items)
+    products = db.session.execute(
+        db.select(Product).where(Product.id.in_(product_ids))
+        .order_by(Product.id).with_for_update()
+        .execution_options(populate_existing=True)
+    ).scalars().all()
+    products_by_id = {product.id: product for product in products}
+
+    for item in order.items:
+        product = products_by_id.get(item.product_id)
+        if product is not None:
+            product.stock += item.quantity
 
 
 @order_bp.route("", methods=["GET"])
@@ -171,8 +230,6 @@ def create_order():
 
     total_amount = Decimal("0.00")
     order_items = []
-    products_to_decrement = []
-
     for index, pid, qty in validated_items:
 
         product = db.session.get(Product, pid)
@@ -198,8 +255,6 @@ def create_order():
 
         unit_price = Decimal(str(product.price))
         total_amount += unit_price * qty
-        products_to_decrement.append((product, qty))
-
         order_items.append(
             OrderItem(product_id=pid, quantity=qty, unit_price=unit_price)
         )
@@ -208,8 +263,6 @@ def create_order():
     order.items = order_items
 
     try:
-        for product, quantity in products_to_decrement:
-            product.stock -= quantity
         db.session.add(order)
         db.session.commit()
         db.session.refresh(order)
@@ -247,13 +300,21 @@ def delete_order(order_id):
     if oid is None:
         return jsonify({"error": "The order ID must be a valid UUID."}), 400
 
-    order = db.session.get(Order, oid)
+    order = db.session.execute(
+        db.select(Order).where(Order.id == oid)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).scalar_one_or_none()
     if order is None:
         return jsonify({"error": "The requested order was not found."}), 404
     if not _can_access_order(order):
         return jsonify({
             "error": "You do not have permission to access this resource."
         }), 403
+    if order.status == "delivered":
+        return jsonify({"error": "Delivered orders cannot be deleted."}), 409
+    if order.status in ("processing", "shipped"):
+        return jsonify({"error": "Cancel the order before deleting it."}), 409
 
     try:
         db.session.delete(order)
@@ -277,7 +338,11 @@ def update_order(order_id):
     if oid is None:
         return jsonify({"error": "The order ID must be a valid UUID."}), 400
 
-    order = db.session.get(Order, oid)
+    order = db.session.execute(
+        db.select(Order).where(Order.id == oid)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).scalar_one_or_none()
     if order is None:
         return jsonify({"error": "The requested order was not found."}), 404
     if not _can_access_order(order):
@@ -297,6 +362,29 @@ def update_order(order_id):
                 "delivered, cancelled."
             )
         }), 422
+
+    if status not in ALLOWED_TRANSITIONS[order.status]:
+        return jsonify({
+            "error": (
+                f"Cannot change order status from '{order.status}' to '{status}'."
+            )
+        }), 409
+
+    if (
+        g.current_user.role != "admin"
+        and not (order.status == "pending" and status == "cancelled")
+    ):
+        return jsonify({
+            "error": f"Only an admin can change the order status to '{status}'."
+        }), 403
+
+    if order.status == "pending" and status == "processing":
+        stock_errors = _deduct_stock(order)
+        if stock_errors:
+            db.session.rollback()
+            return json_error_response(stock_errors, 409)
+    elif order.status == "processing" and status == "cancelled":
+        _restore_stock(order)
 
     order.status = status
 

@@ -1,7 +1,7 @@
 from flask import Blueprint, jsonify
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from app import app, db
-from models import Category, Order, OrderItem, Product
+from models import Category, OrderItem, Product
 from routes.decorators import token_required, role_required
 from routes.helpers import (
     get_json_dict,
@@ -152,22 +152,18 @@ def delete_product(product_id):
     if product is None:
         return jsonify({"error": "The requested product was not found."}), 404
 
-    active_order_count = (
-        db.session.query(db.func.count(OrderItem.order_id))
-        .join(Order, Order.id == OrderItem.order_id)
-        .filter(
-            OrderItem.product_id == pid,
-            Order.status.in_(("pending", "processing", "shipped")),
-        )
-        .scalar()
-    ) or 0
-    if active_order_count > 0:
+    order_count = (
+        db.session.query(OrderItem.order_id)
+        .filter(OrderItem.product_id == pid)
+        .count()
+    )
+    if order_count > 0:
         return jsonify({
             "error": (
-                f"Cannot delete product: {active_order_count} active order(s) "
-                "still reference it."
+                f"Cannot delete product: it is referenced by "
+                f"{order_count} order(s)."
             )
-        }), 400
+        }), 409
 
     try:
         db.session.delete(product)
