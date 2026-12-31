@@ -35,6 +35,55 @@ def validate_category_payload(data, require_all=True):
     return None, values
 
 
+def validate_user_payload(data):
+    values = {}
+    errors = []
+
+    raw_username = data.get("username")
+    raw_name = data.get("name")
+    raw_email = data.get("email")
+    raw_password = data.get("password")
+
+    username = raw_username.strip() if isinstance(raw_username, str) else ""
+    name = raw_name.strip() if isinstance(raw_name, str) else ""
+    email = raw_email.strip().lower() if isinstance(raw_email, str) else ""
+    password = raw_password if isinstance(raw_password, str) else ""
+
+    if not username:
+        errors.append("username is required.")
+    elif len(username) > 50:
+        errors.append("username must be 50 characters or fewer.")
+    else:
+        values["username"] = username
+
+    if not name:
+        errors.append("name is required.")
+    elif len(name) > 100:
+        errors.append("name must be 100 characters or fewer.")
+    else:
+        values["name"] = name
+
+    if not email:
+        errors.append("email is required.")
+    elif len(email) > 150:
+        errors.append("email must be 150 characters or fewer.")
+    elif re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email) is None:
+        errors.append("email must be a valid email address.")
+    else:
+        values["email"] = email
+
+    if not password:
+        errors.append("password is required.")
+    elif len(password) < 6:
+        errors.append("password must be at least 6 characters.")
+    else:
+        values["password"] = password
+
+    if errors:
+        return errors, None
+    return None, values
+
+
 def validate_product_payload(data, require_all=True):
     values = {}
     errors = []

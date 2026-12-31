@@ -3,7 +3,12 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from app import app, db
 from models import User
 from routes.decorators import token_required, role_required
-from routes.helpers import get_json_dict, json_error_response, parse_uuid
+from routes.helpers import (
+    get_json_dict,
+    json_error_response,
+    parse_uuid,
+    validate_user_payload,
+)
 
 user_bp = Blueprint("users", __name__, url_prefix="/users")
 
@@ -14,29 +19,14 @@ def register():
     if data is None:
         return json_error_response(["request body must be a JSON object."])
 
-    raw_username = data.get("username")
-    raw_name = data.get("name")
-    raw_email = data.get("email")
-    raw_password = data.get("password")
-
-    username = raw_username.strip() if isinstance(raw_username, str) else ""
-    name = raw_name.strip() if isinstance(raw_name, str) else ""
-    email = raw_email.strip().lower() if isinstance(raw_email, str) else ""
-    password = raw_password if isinstance(raw_password, str) else ""
-
-    errors = []
-    if not username:
-        errors.append("username is required.")
-    if not name:
-        errors.append("name is required.")
-    if not email:
-        errors.append("email is required.")
-    if not password:
-        errors.append("password is required.")
-    elif len(password) < 6:
-        errors.append("password must be at least 6 characters.")
+    errors, values = validate_user_payload(data)
     if errors:
         return json_error_response(errors)
+
+    username = values["username"]
+    name = values["name"]
+    email = values["email"]
+    password = values["password"]
 
     conflicts = []
     if User.query.filter_by(email=email).first() is not None:
