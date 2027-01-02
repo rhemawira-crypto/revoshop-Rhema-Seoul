@@ -90,29 +90,29 @@ Pastikan `TEST_DATABASE_URL` sudah diisi pada `.env` dan menunjuk ke database te
 
 ## API Endpoints
 
-| Method | Path | Auth/Role | Description |
-| --- | --- | --- | --- |
-| POST | `/users` | Publik (tanpa token) | Registrasi user baru sebagai customer. |
-| POST | `/register` | Publik (tanpa token) | Alias registrasi user baru sebagai customer. |
-| POST | `/auth/register` | Publik (tanpa token) | Registrasi user baru sebagai customer. |
-| POST | `/auth/login` | Publik (tanpa token) | Login menggunakan email dan password, lalu mengembalikan JWT token. |
-| GET | `/products` | Bearer token (JWT) | Melihat daftar produk untuk semua role. |
-| GET | `/products/<id>` | Bearer token (JWT) | Melihat detail produk untuk semua role. |
-| POST | `/products` | Bearer token (JWT) + role admin | Membuat produk baru. |
-| PUT | `/products/<id>` | Bearer token (JWT) + role admin | Memperbarui produk. |
-| DELETE | `/products/<id>` | Bearer token (JWT) + role admin | Menghapus produk. |
-| GET | `/categories` | Bearer token (JWT) | Melihat daftar kategori untuk semua role. |
-| GET | `/categories/<id>` | Bearer token (JWT) | Melihat detail kategori untuk semua role. |
-| POST | `/categories` | Bearer token (JWT) + role admin | Membuat kategori baru. |
-| PUT | `/categories/<id>` | Bearer token (JWT) + role admin | Memperbarui kategori. |
-| DELETE | `/categories/<id>` | Bearer token (JWT) + role admin | Menghapus kategori. |
-| GET | `/users` | Bearer token (JWT) + role admin | Melihat daftar seluruh user. |
-| GET | `/users/<id>` | Bearer token (JWT); admin atau diri sendiri | Melihat detail user yang bersangkutan. |
-| GET | `/orders` | Bearer token (JWT); admin melihat semua atau customer melihat pesanan sendiri | Melihat daftar pesanan. |
-| GET | `/orders/<id>` | Bearer token (JWT); admin atau pemilik order | Melihat detail pesanan. |
-| POST | `/orders` | Bearer token (JWT); role apapun, hanya untuk diri sendiri kecuali admin | Membuat pesanan dan memvalidasi stok. |
-| PUT | `/orders/<id>` | Bearer token (JWT); customer hanya dapat mengubah pending menjadi cancelled milik sendiri, transisi lain khusus admin | Memperbarui status pesanan. |
-| DELETE | `/orders/<id>` | Bearer token (JWT); pemilik pesanan berstatus pending/cancelled, atau admin dengan batasan yang sama | Menghapus pesanan. |
+| Method | Path               | Auth/Role                                                                                                             | Description                                                         |
+| ------ | ------------------ | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| POST   | `/users`           | Publik (tanpa token)                                                                                                  | Registrasi user baru sebagai customer.                              |
+| POST   | `/register`        | Publik (tanpa token)                                                                                                  | Alias registrasi user baru sebagai customer.                        |
+| POST   | `/auth/register`   | Publik (tanpa token)                                                                                                  | Registrasi user baru sebagai customer.                              |
+| POST   | `/auth/login`      | Publik (tanpa token)                                                                                                  | Login menggunakan email dan password, lalu mengembalikan JWT token. |
+| GET    | `/products`        | Bearer token (JWT)                                                                                                    | Melihat daftar produk untuk semua role.                             |
+| GET    | `/products/<id>`   | Bearer token (JWT)                                                                                                    | Melihat detail produk untuk semua role.                             |
+| POST   | `/products`        | Bearer token (JWT) + role admin                                                                                       | Membuat produk baru.                                                |
+| PUT    | `/products/<id>`   | Bearer token (JWT) + role admin                                                                                       | Memperbarui produk.                                                 |
+| DELETE | `/products/<id>`   | Bearer token (JWT) + role admin                                                                                       | Menghapus produk.                                                   |
+| GET    | `/categories`      | Bearer token (JWT)                                                                                                    | Melihat daftar kategori untuk semua role.                           |
+| GET    | `/categories/<id>` | Bearer token (JWT)                                                                                                    | Melihat detail kategori untuk semua role.                           |
+| POST   | `/categories`      | Bearer token (JWT) + role admin                                                                                       | Membuat kategori baru.                                              |
+| PUT    | `/categories/<id>` | Bearer token (JWT) + role admin                                                                                       | Memperbarui kategori.                                               |
+| DELETE | `/categories/<id>` | Bearer token (JWT) + role admin                                                                                       | Menghapus kategori.                                                 |
+| GET    | `/users`           | Bearer token (JWT) + role admin                                                                                       | Melihat daftar seluruh user.                                        |
+| GET    | `/users/<id>`      | Bearer token (JWT); admin atau diri sendiri                                                                           | Melihat detail user yang bersangkutan.                              |
+| GET    | `/orders`          | Bearer token (JWT); admin melihat semua atau customer melihat pesanan sendiri                                         | Melihat daftar pesanan.                                             |
+| GET    | `/orders/<id>`     | Bearer token (JWT); admin atau pemilik order                                                                          | Melihat detail pesanan.                                             |
+| POST   | `/orders`          | Bearer token (JWT); role apapun, hanya untuk diri sendiri kecuali admin                                               | Membuat pesanan dan memvalidasi stok.                               |
+| PUT    | `/orders/<id>`     | Bearer token (JWT); customer hanya dapat mengubah pending menjadi cancelled milik sendiri, transisi lain khusus admin | Memperbarui status pesanan.                                         |
+| DELETE | `/orders/<id>`     | Bearer token (JWT); pemilik pesanan berstatus pending/cancelled, atau admin dengan batasan yang sama                  | Menghapus pesanan.                                                  |
 
 ### Contoh Register
 
@@ -327,21 +327,65 @@ Di UI, mulai dari 50 user dan naikkan bertahap hingga 200 sesuai kapasitas lingk
 
 ### Postman — Full CRUD Testing
 
+**GET** `/users` — mengambil daftar pengguna
+
+![Postman GET Users](docs/screenshots/1.png)
+
+**POST** `/auth/login` — login pengguna
+
+![Postman POST Login](docs/screenshots/2.png)
+
+**GET** `/categories` — mengambil daftar kategori
+
+![Postman GET Categories](docs/screenshots/3.png)
+
+**POST** `/categories` — membuat kategori baru
+
+![Postman POST Category](docs/screenshots/4.png)
+
 **GET** `/products` — mengambil daftar produk
 
-![Postman GET](docs/screenshots/postman-get.png)
+![Postman GET Products](docs/screenshots/5.png)
 
 **POST** `/products` — membuat produk baru
 
-![Postman POST](docs/screenshots/postman-post.png)
+![Postman POST Products](docs/screenshots/6.png)
 
-**PUT** `/products/<id>` — memperbarui produk
+**GET** `/orders` — mengambil daftar pesanan
 
-![Postman PUT](docs/screenshots/postman-put.png)
+![Postman GET Orders](docs/screenshots/7.png)
 
-**DELETE** `/products/<id>` — menghapus produk
+**POST** `/orders` — membuat pesanan baru
 
-![Postman DELETE](docs/screenshots/postman-delete.png)
+![Postman POST Order](docs/screenshots/8.png)
+
+**PUT** `/orders/<id>` — memperbarui status pesanan
+
+![Postman PUT Order](docs/screenshots/9.png)
+
+**GET** `/products` — verifikasi stok setelah pesanan dibuat
+
+![Postman GET Products After Order](docs/screenshots/10.png)
+
+**DELETE** `/orders/<id>` — gagal menghapus pesanan sebelum dibatalkan (409 Conflict)
+
+![Postman DELETE Order Conflict](docs/screenshots/11.png)
+
+**DELETE** `/orders/<id>` — menghapus pesanan berhasil (200 OK)
+
+![Postman DELETE Order Success](docs/screenshots/12.png)
+
+**DELETE** `/categories/<id>` — gagal menghapus kategori yang masih memiliki produk (400 Bad Request)
+
+![Postman DELETE Category Conflict](docs/screenshots/13.png)
+
+**DELETE** `/products/<id>` — menghapus produk berhasil (200 OK)
+
+![Postman DELETE Product Success](docs/screenshots/14.png)
+
+**DELETE** `/categories/<id>` — menghapus kategori berhasil setelah produk dihapus (200 OK)
+
+![Postman DELETE Category Success](docs/screenshots/15.png)
 
 ### pgAdmin — Local Database Tables
 
