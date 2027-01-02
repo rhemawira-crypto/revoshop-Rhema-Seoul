@@ -393,6 +393,16 @@ Tabel `users`, `categories`, `products`, `orders`, dan `order_items` setelah see
 
 ![pgAdmin Tables](docs/screenshots/pgadmin-tables.png)
 
+### Render — Hosted Database Instance (Production)
+
+Verifikasi bahwa database PostgreSQL production di Render sudah ter-deploy dengan benar melalui pgAdmin (External Connection) — tabel `users`, `categories`, `products`, `orders`, dan `order_items` beserta struktur relasinya terkonfirmasi live di production:
+
+![Render Production DB — Tables](docs/screenshots/16.png)
+
+![Render Production DB — Table Structure & Relationships](docs/screenshots/17.png)
+
+![Render Production DB — Seed Data Live in Production](docs/screenshots/18.png)
+
 ### Locust — Load Test Dashboard (Optional)
 
 Dashboard Locust saat simulasi sequential user journey (register → browse products → create order → fetch order) dijalankan dengan beban 50–200 concurrent users:
