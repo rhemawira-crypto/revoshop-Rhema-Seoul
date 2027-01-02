@@ -38,3 +38,6 @@ htmlcov/
 *.swp
 *.swo
 Thumbs.db
+
+# === Audit Logs ===
+audit.sh

@@ -1,13 +1,237 @@
 # RevoShop — E-commerce Backend
 
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16+-316192?style=flat&logo=postgresql&logoColor=white)
-![Flask](https://img.shields.io/badge/Flask-REST%20API-000000?style=flat&logo=flask&logoColor=white)
-![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-ORM-137A7F?style=flat)
-![Status](<https://img.shields.io/badge/Checkpoint-3%20(Final)-success?style=flat>)
-![pytest](https://img.shields.io/badge/pytest-test%20suite-0A9EDC?style=flat&logo=pytest&logoColor=white)
-![Locust](https://img.shields.io/badge/Locust-load%20testing-00A98F?style=flat)
+RevoShop adalah aplikasi backend REST API e-commerce berbasis Flask untuk mengelola pengguna, kategori, produk, dan pesanan. Aplikasi ini dibangun dengan Flask + SQLAlchemy untuk model dan ORM, PostgreSQL sebagai database, serta JWT untuk autentikasi dan pembatasan akses berbasis role admin dan customer. API ini menyelesaikan kebutuhan operasi e-commerce yang aman dan terstruktur melalui registrasi/login, CRUD, pengelolaan stok, pemrosesan pesanan, serta kontrol akses.
 
-RevoShop adalah backend e-commerce berbasis Flask untuk mengelola users, categories, products, dan orders. Relasi many-to-many antara orders dan products direpresentasikan oleh `order_items`, yang juga menyimpan kuantitas dan harga saat transaksi. Checkpoint 3 menyelesaikan full CRUD untuk modul products, categories, dan orders, beserta validasi dan QA menggunakan pytest serta Locust.
+## Prerequisites
+
+- Python 3.10 atau lebih baru, sesuai dengan lingkungan dependensi pada `requirements.txt`.
+- PostgreSQL untuk database development dan database test terpisah.
+- pip untuk memasang dependency Python.
+- Git untuk clone repository.
+
+## Local Setup
+
+1. Clone repository dan masuk ke folder proyek:
+
+   ```bash
+   git clone https://github.com/rhemawira-crypto/revoshop-Rhema-Seoul.git
+   cd revoshop-Rhema-Seoul
+   ```
+
+2. Buat dan aktifkan virtual environment.
+
+   Windows (PowerShell):
+
+   ```powershell
+   python -m venv venv
+   .\venv\Scripts\Activate.ps1
+   ```
+
+   Linux/macOS:
+
+   ```bash
+   python3 -m venv venv
+   source venv/bin/activate
+   ```
+
+3. Pasang seluruh dependency:
+
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+4. Buat PostgreSQL database development dan test, misalnya `revoshop` dan `revoshop_test`.
+
+5. Salin contoh environment:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   Di Windows PowerShell:
+
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+
+   Isi `.env` dengan `DATABASE_URL`, `TEST_DATABASE_URL`, `SECRET_KEY`, dan `FLASK_DEBUG` sebagaimana dijelaskan pada bagian Environment Variables.
+
+6. Generate `SECRET_KEY` dengan perintah berikut:
+
+   ```bash
+   python -c "import secrets; print(secrets.token_hex(32))"
+   ```
+
+   Tempel hasilnya sebagai nilai `SECRET_KEY` pada file `.env`.
+
+7. Terapkan seluruh migration ke database development:
+
+   ```bash
+   flask db upgrade
+   ```
+
+8. Jalankan server Flask dalam mode debug:
+
+   ```bash
+   flask --app app run --debug
+   ```
+
+   API tersedia secara default di `http://127.0.0.1:5000`.
+
+## Running Tests
+
+Jalankan suite test dengan perintah persis berikut:
+
+```bash
+pytest tests/ -v
+```
+
+Pastikan `TEST_DATABASE_URL` sudah diisi pada `.env` dan menunjuk ke database test yang terpisah dari `DATABASE_URL`. Database test dapat membuat dan menghapus tabel saat pengujian, jadi jangan gunakan database development atau database produksi sebagai target test.
+
+## API Endpoints
+
+| Method | Path | Auth/Role | Description |
+| --- | --- | --- | --- |
+| POST | `/users` | Publik (tanpa token) | Registrasi user baru sebagai customer. |
+| POST | `/register` | Publik (tanpa token) | Alias registrasi user baru sebagai customer. |
+| POST | `/auth/register` | Publik (tanpa token) | Registrasi user baru sebagai customer. |
+| POST | `/auth/login` | Publik (tanpa token) | Login menggunakan email dan password, lalu mengembalikan JWT token. |
+| GET | `/products` | Bearer token (JWT) | Melihat daftar produk untuk semua role. |
+| GET | `/products/<id>` | Bearer token (JWT) | Melihat detail produk untuk semua role. |
+| POST | `/products` | Bearer token (JWT) + role admin | Membuat produk baru. |
+| PUT | `/products/<id>` | Bearer token (JWT) + role admin | Memperbarui produk. |
+| DELETE | `/products/<id>` | Bearer token (JWT) + role admin | Menghapus produk. |
+| GET | `/categories` | Bearer token (JWT) | Melihat daftar kategori untuk semua role. |
+| GET | `/categories/<id>` | Bearer token (JWT) | Melihat detail kategori untuk semua role. |
+| POST | `/categories` | Bearer token (JWT) + role admin | Membuat kategori baru. |
+| PUT | `/categories/<id>` | Bearer token (JWT) + role admin | Memperbarui kategori. |
+| DELETE | `/categories/<id>` | Bearer token (JWT) + role admin | Menghapus kategori. |
+| GET | `/users` | Bearer token (JWT) + role admin | Melihat daftar seluruh user. |
+| GET | `/users/<id>` | Bearer token (JWT); admin atau diri sendiri | Melihat detail user yang bersangkutan. |
+| GET | `/orders` | Bearer token (JWT); admin melihat semua atau customer melihat pesanan sendiri | Melihat daftar pesanan. |
+| GET | `/orders/<id>` | Bearer token (JWT); admin atau pemilik order | Melihat detail pesanan. |
+| POST | `/orders` | Bearer token (JWT); role apapun, hanya untuk diri sendiri kecuali admin | Membuat pesanan dan memvalidasi stok. |
+| PUT | `/orders/<id>` | Bearer token (JWT); customer hanya dapat mengubah pending menjadi cancelled milik sendiri, transisi lain khusus admin | Memperbarui status pesanan. |
+| DELETE | `/orders/<id>` | Bearer token (JWT); pemilik pesanan berstatus pending/cancelled, atau admin dengan batasan yang sama | Menghapus pesanan. |
+
+### Contoh Register
+
+Request:
+
+```http
+POST /users
+Content-Type: application/json
+
+{
+  "username": "rhema",
+  "name": "Rhema",
+  "email": "rhema@example.com",
+  "password": "Password123"
+}
+```
+
+Response:
+
+```http
+HTTP/1.1 201 Created
+
+{
+  "message": "Registration completed successfully.",
+  "user": {
+    "id": "<uuid>",
+    "username": "rhema",
+    "name": "Rhema",
+    "email": "rhema@example.com",
+    "role": "customer"
+  }
+}
+```
+
+### Contoh Login
+
+Request:
+
+```http
+POST /auth/login
+Content-Type: application/json
+
+{
+  "email": "rhema@example.com",
+  "password": "Password123"
+}
+```
+
+Response:
+
+```http
+HTTP/1.1 200 OK
+
+{
+  "message": "Login successful.",
+  "token": "<jwt-token>",
+  "user": {
+    "id": "<uuid>",
+    "username": "rhema",
+    "role": "customer"
+  }
+}
+```
+
+Gunakan token pada header request berikutnya:
+
+```http
+Authorization: Bearer <jwt-token>
+```
+
+### Contoh Create Order
+
+Request:
+
+```http
+POST /orders
+Authorization: Bearer <jwt-token>
+Content-Type: application/json
+
+{
+  "items": [
+    {
+      "product_id": "<uuid-product>",
+      "quantity": 1
+    }
+  ]
+}
+```
+
+Response:
+
+```http
+HTTP/1.1 201 Created
+
+{
+  "message": "Order created successfully.",
+  "order": {
+    "id": "<uuid-order>",
+    "status": "pending",
+    "total_amount": "100000",
+    "items": [
+      {
+        "product_id": "<uuid-product>",
+        "quantity": 1,
+        "unit_price": "100000"
+      }
+    ]
+  }
+}
+```
+
+## Environment Variables
+
+Variable environment dibaca dari file `.env`; contoh lengkap tersedia di `.env.example`.
+
+- `DATABASE_URL`: URL koneksi PostgreSQL untuk database development/aplikasi, misalnya `postgresql://username:password@localhost:5432/revoshop`.
+- `TEST_DATABASE_URL`: URL database PostgreSQL test yang terpisah dari `DATABASE_URL`. Suite test dapat membuat dan menghapus tabel, sehingga database test tidak boleh dipakai sebagai database development atau produksi.
+- `SECRET_KEY`: Secret key untuk menandatangani dan memverifikasi JWT. Gunakan nilai acak yang panjang dan rahasia.
+- `FLASK_DEBUG`: Mengaktifkan mode debug Flask bila bernilai `True`, `1`, atau `yes`; gunakan `False` di luar development.
 
 ## Fitur yang Diimplementasikan
 
@@ -62,85 +286,6 @@ backend-project/
 ├── requirements.txt
 └── README.md
 ```
-
-## Endpoint API
-
-Saat ini endpoint tidak mewajibkan bearer token atau autentikasi sesi. `POST /auth/login` memverifikasi kredensial dan mengembalikan data user, tetapi belum menerbitkan token.
-
-| Method & Path                | Auth note | Keterangan                                                                         |
-| ---------------------------- | --------- | ---------------------------------------------------------------------------------- |
-| `POST /users`                | Publik    | Registrasi user baru; role ditetapkan server sebagai `customer`.                   |
-| `POST /auth/login`           | Publik    | Login menggunakan email dan password.                                              |
-| `GET /users`                 | Publik    | Daftar user dengan jumlah order.                                                   |
-| `GET /users/<id>`            | Publik    | Detail user dan jumlah order; ID harus berupa UUID.                                |
-| `GET /products`              | Publik    | Daftar products dari database.                                                     |
-| `GET /products/<id>`         | Publik    | Detail product, termasuk category.                                                 |
-| `POST /products`             | Publik    | Membuat product dengan payload tervalidasi.                                        |
-| `PUT /products/<id>`         | Publik    | Memperbarui data product.                                                          |
-| `DELETE /products/<id>`      | Publik    | Menghapus product jika tidak direferensikan order aktif.                           |
-| `GET /categories`            | Publik    | Daftar categories beserta jumlah product.                                          |
-| `GET /categories/<id>`       | Publik    | Detail category beserta products terkait.                                          |
-| `POST /categories`           | Publik    | Membuat category.                                                                  |
-| `PUT /categories/<id>`       | Publik    | Memperbarui category.                                                              |
-| `DELETE /categories/<id>`    | Publik    | Menghapus category jika tidak memiliki product terkait.                            |
-| `GET /orders?user_id=<uuid>` | Publik    | Daftar order milik user yang ditentukan, termasuk item dan detail ringkas product. |
-| `GET /orders/<id>`           | Publik    | Detail order beserta items, user, dan detail product.                              |
-| `POST /orders`               | Publik    | Membuat order; memvalidasi item, stok, dan harga lalu mengurangi stok.             |
-| `PUT /orders/<id>`           | Publik    | Memperbarui status order saja.                                                     |
-| `DELETE /orders/<id>`        | Publik    | Menghapus order.                                                                   |
-
-## Setup Lokal
-
-Prasyarat: Python, PostgreSQL, dan database RevoShop yang dapat diakses dari lingkungan lokal. pgAdmin dapat digunakan untuk membuat database dan memeriksa skema.
-
-1. Buat dan aktifkan virtual environment (contoh PowerShell di Windows):
-
-   ```powershell
-   python -m venv venv
-   .\venv\Scripts\Activate.ps1
-   ```
-
-2. Pasang dependensi aplikasi, QA, dan Waitress:
-
-   ```bash
-   pip install -r requirements.txt waitress
-   ```
-
-3. Salin `.env.example` menjadi `.env`, kemudian atur konfigurasi:
-
-   ```dotenv
-   DATABASE_URL=postgresql+psycopg2://postgres:<password>@localhost:5432/revoshop
-   SECRET_KEY=<secret-key>
-   FLASK_DEBUG=False
-   ```
-
-   Buat nilai `SECRET_KEY` acak dengan:
-
-   ```bash
-   python -c "import secrets; print(secrets.token_hex(32))"
-   ```
-
-   `DATABASE_URL` dan `SECRET_KEY` wajib tersedia. `FLASK_DEBUG` mengatur mode debug dan secara default bernilai `False`. Jangan commit file `.env` atau kredensial database.
-
-   Untuk menjalankan pytest, tambahkan URL database test yang **terpisah** dari database development:
-
-   ```dotenv
-   TEST_DATABASE_URL=postgresql+psycopg2://postgres:<password>@localhost:5432/revoshop_test
-   ```
-
-4. Terapkan migrasi:
-
-   ```bash
-   flask db upgrade
-   ```
-
-5. Untuk menjalankan API dalam pengembangan, gunakan Flask:
-
-   ```bash
-   flask --app app run --debug
-   ```
-
-   Untuk load test, jalankan server dengan Waitress seperti dijelaskan pada bagian Quality Assurance.
 
 ## Quality Assurance
 
