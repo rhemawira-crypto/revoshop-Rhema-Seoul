@@ -15,6 +15,7 @@ Flask-SQLAlchemy==3.1.1
 gevent==26.9.0
 geventhttpclient==2.6.2
 greenlet==3.5.6
+gunicorn==27.0.1
 idna==3.22
 iniconfig==2.3.1
 itsdangerous==2.2.0
@@ -31,7 +32,7 @@ pycparser==3.12
 PyJWT==2.15.1
 pytest==8.3.4
 python-dotenv==1.0.1
-pywin32==312; sys_platform == "win32"
+pywin32==312
 pyzmq==27.3.0
 requests==2.34.2
 setuptools==84.2.1
