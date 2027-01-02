@@ -1,5 +1,40 @@
-venv/
+# === SECRET FILES — NEVER COMMIT ===
+.env
+*.key
+*.pem
+secrets/
+ 
+# === PYTHON ===
 __pycache__/
 *.pyc
-.env
+*.pyo
+*.pyd
+.Python
+ 
+# === VIRTUAL ENVIRONMENT ===
+venv/
+env/
+.venv/
+ENV/
+ 
+# === FLASK ===
+instance/
+.webassets-cache
+ 
+# === TESTING ===
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+ 
+# === DATABASE ===
+*.db
+*.sqlite3
+ 
+# === EDITOR & OS ===
+.DS_Store
+.idea/
 .vscode/
+*.swp
+*.swo
+Thumbs.db
