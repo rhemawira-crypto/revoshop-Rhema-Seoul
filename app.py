@@ -148,7 +148,7 @@ def create_admin(username, name, email, password, promote):
 
 @app.route("/", methods=["GET"])
 def index():
-    return jsonify({"status": "ok", "message": "RevoShop API Checkpoint 3"}), 200
+    return jsonify({"status": "ok", "message": "RevoShop API Project"}), 200
 
 
 @app.errorhandler(HTTPException)
